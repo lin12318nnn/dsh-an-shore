@@ -1,0 +1,11 @@
+node_modules/
+*.tgz
+artifacts/
+web/pet/
+web/atlas.json
+web/bobo.glb
+web/companion-kit.js
+tools/companion/companion-kit.js
+*.log
+.DS_Store
+Thumbs.db

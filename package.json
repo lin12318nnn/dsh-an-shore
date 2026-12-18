@@ -1,0 +1,57 @@
+{
+  "name": "dsh-an-shore",
+  "version": "0.11.0",
+  "description": "岸 · 潮生：给 dsh-world 的独立手机端通道（DSH 插件）。手机浏览器聊天、看小屋、翻手账、看世界状态、出游信箱与多世界隔离。",
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "web",
+    "tools/pet",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "schemastery": "^3.18.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.4"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lin12318nnn/dsh-an-shore.git"
+  },
+  "bugs": {
+    "url": "https://github.com/lin12318nnn/dsh-an-shore/issues"
+  },
+  "homepage": "https://github.com/lin12318nnn/dsh-an-shore#readme",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-world",
+    "cordis",
+    "phone",
+    "mobile-web-app",
+    "chat",
+    "岸",
+    "潮生"
+  ]
+}

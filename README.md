@@ -1,0 +1,151 @@
+# dsh-an-shore · 岸 · 潮生
+
+给 **[dsh-world](https://github.com/chenkezhen480/dsh-world)** 用的独立手机端通道（DSH 插件）。手机浏览器打开一个地址，就能和世界里的她聊天、看小屋和手账、看今天的世界状态、去 108 个地方出游。
+
+端口和收发都在 **DSH 自己的进程里**，随 DSH 启停：没有 `.bat`、没有第二个 Node 进程。它只调用 dsh-world 已有的桥接和控制台接口，不修改 dsh-world 源码。
+
+这是从 dsh-world 主仓库拆出来独立维护的 `an` 模块：World 侧负责删除内置副本（见 [dsh-world#169](https://github.com/chenkezhen480/dsh-world/pull/169)），本仓库负责手机端页面与通道本体。
+
+## 功能
+
+- **聊天**：家会话文字（每条最多 2000 个 Unicode 码点）、图片（页面先压到 1280 宽）、任意文件（≤20 MB）。回复整批先存本机再逐段显示；支持草稿、引用、收藏、搜索、导出 TXT、发件箱与离线重开恢复；保留最近 120 条本机气泡。
+- **思考与回复归属**：用 World 递话返回的 `words.id` 认领她这一轮的回答，过滤 `tool-call` 旁白，`turn/end` 收口；兼容旧版无 `source` 事件。
+- **潮生海景与头像**：按 World 时区显示海景和今日；头像静态存储在浏览器当前连接和世界；衣橱形象与头像独立。
+- **世界状态与花费**：从 World 快照读取家会话状态和今日估算花费；页面可见时约 15 秒刷新一次忙时状态、其他约每分钟。默认只读。
+- **岸边手账**：信笺、约定、随笔、时间胶囊；按连接和世界隔离，本地存储，最多 2000 条、每条 3000 字。分享经发件箱发送一次，需用户确认且可能消耗模型费用。
+- **出去玩**：108 景、18 册，选目的地、行李和时长；可选亲笔信走普通聊天邀请，回程寄明信片（没有可用回复时寄本地「岸 · 风景短笺」）。
+- **小屋与低画质注入**：反代 World 的 `/w/*` 页面与接口；对 World 小屋注入低画质补丁以省手机内存，升级 World 后失效会在 `/diag` 报告中体现。
+- **多世界**：`worldIds` 里列出的世界能在顶栏切换；聊天缓存、发件箱、照片、手账等按 `worldId` 隔离；人设名随当前世界快照更新。
+- **可选小人**：使用 `dsh-pet` 的逐帧透明 WebP；帧文件约 26 MB、授权有限制，不随仓库分发，可用 `tools/pet/` 自行导出。没有帧时用原装头像和轻动效。
+
+## 依赖
+
+- DSH（含 `@deepseek-ai/cordis` ^4.0.4）与同一进程里的 **dsh-world**（0.8.11 起；手机状态/控制等能力取决于所用 World 版本与开关）。
+- Node.js ≥ 20。
+- 可选 `sharp`：手机发图缩略图；没装时退回原图。
+- 可选 `cloudflared`：只有配置 `tunnel: cloudflare` 才用到，默认关闭。
+
+## 安装
+
+从源码打包：
+
+```sh
+git clone https://github.com/lin12318nnn/dsh-an-shore.git
+cd dsh-an-shore
+npm pack
+# 得到 dsh-an-shore-0.11.0.tgz
+```
+
+把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：
+
+```yaml
+- insert:
+    - id: dsh-an-shore
+      name: dsh-an-shore
+```
+
+同一个 profile 只装一份 `dsh-an-shore`；不要和 World 里旧的内置/独立岸插件同时启用。
+
+## 配置
+
+在 profile 的 `cordis.patch.yml` 里按 id 覆盖配置：
+
+```yaml
+- id: dsh-an-shore
+  name: dsh-an-shore
+  config:
+    worldId: default             # 默认连接的世界
+    worldIds: []                 # 额外可切换的世界；空 = 只连 worldId
+    host: 0.0.0.0                # 手机要连就填 0.0.0.0 或电脑局域网 IP；只用本机时 127.0.0.1
+    port: 8899                   # 0 = 关闭
+    secret: '换成至少 16 位随机口令' # 只能用字母、数字、下划线、连字符
+    allowRemoteManagement: false # 允许持有口令的人管理世界/设置；只读则保持 false
+    busyAfterSec: 180            # 多久没回就标「她在忙」
+    replyTimeoutSec: 600         # 一次回复的最长等待秒数
+    tunnel: ''                   # 默认关闭；只用可信局域网时留空
+    cloudflaredPath: ''          # 可选，cloudflared 可执行文件路径
+```
+
+`port` 为有效端口且 `secret` 合法才启动监听；默认 `port: 0` 不开。修改 `index.js` 或配置后需完整重启 DSH，再刷新手机页（改变了 `index.js` 引用的页面文件时，页面按 mtime 重新读取；但浏览器可能缓存在 WebView 里，重开页面更稳妥）。
+
+手机地址形如：
+
+```text
+http://<电脑局域网 IP>:8899/an/<secret>/chat
+```
+
+多世界时默认打开 `worldId`，在页面顶栏切换；也可显式带 `?world=<id>`。只有配置里列出的世界能访问，非法或已移除的世界 id 会退回默认世界。
+
+## 接口
+
+页面和脚本使用的入口都在 `/an/<secret>/` 下（完整地址含口令，是访问凭据）：
+
+| 方法 | 路径 | 用途 |
+| --- | --- | --- |
+| GET | `/chat` | 手机聊天页（设置也在页面里） |
+| GET | `/health` | 页面检查在线 |
+| POST | `/say` | 递一句话 `{text}` → `{id}`；每世界一个队列 |
+| GET | `/result?id=` | 查询回复：`pending` / `done` / `error` |
+| POST | `/queue/cancel?id=` | 取消尚未递进 World 的消息 |
+| GET/POST | `/settings` | 读取或修改运行设置 |
+| POST | `/tunnel` | 重启隧道 |
+| GET | `/diag` | 诊断（含桥接、隧道、低画质补丁状态；勿公开） |
+| GET/POST | `/w/<rest>` | 按白名单反代 dsh-world 页面/接口到手机 |
+
+运行时设置保存在 `$DSH_HOME/an-shore-settings.json`；收到的照片、文件在 `$DSH_HOME/an-shore-photos/`、`$DSH_HOME/an-shore-files/`。更多路径见源码。
+
+## 安全与边界
+
+- **完整地址就是口令**。拿到地址的人可访问配置里所有 `worldIds` 的已开放页面/消息；不要把含口令的链接公开、发到群里或贴到公网。日志会把 `/an/<secret>` 的面包屑打码，但 `/diag` 等诊断不要截图外传。
+- 默认只监听 `127.0.0.1` 或关闭；手机连接请设置长随机口令并把 `host` 设为局域网地址/`0.0.0.0`，只在自己信任的局域网使用。HTTP 不加密。
+- `allowRemoteManagement: true` 会授予持有口令的人更多控制（停止/恢复生活线、改设置等）；只在可信私有连接上开启。默认 `false` 时只能看页面状态和聊天。
+- 需要跨网时可用 Tailscale / ZeroTier / WireGuard 等虚拟局域网，或显式配置 Cloudflare Quick Tunnel（`tunnel: cloudflare`），后者默认关闭；quick tunnel 的 TLS 在 Cloudflare 边缘终止，并非常规端到端私有网络，地址每次会变。
+- 页面和 picture/文件接口随 World 版本而变；本仓库不替 World 做权限判断，所有 World 侧授权仍由 dsh-world 控制。
+- 未进行完整安全审计，也未在真机、真实模型或真实公网环境验收；见「验证范围」。
+
+## 资源与许可
+
+- 本仓库源码与页面为 MIT（见 [LICENSE](LICENSE)）。
+- 前端 `web/companion-licenses.txt` 记录形象组件所用的第三方库许可；`tools/companion/` 是源码工具（esbuild / three / @pixiv/three-vrm / fflate），其打包输出 `companion-kit.js` 不在仓库中，使用前请核对许可与来源。
+- `web/avatar-*.png` 为页面自带头像图；`web/atlas.json`、`web/bobo.glb`、`web/companion-kit.js` **不自带**：画册默认用占位海景，形象用原装；可通过页面「更多」导入自己有权使用的 `.anart` 画册资源。本仓库没有外部 CDN。
+- 可选小人的动画帧来自 `dsh-pet`（作者 PC2005-cloud，素材禁止商用、公开二创须署名），帧文件不进仓库；装好 `dsh-pet` 后运行：
+
+  ```sh
+  node tools/pet/prep-src.cjs        # 从 dsh-pet 原片裁出 264x314 带 alpha 的源
+  node tools/pet/export-frames.cjs   # 导出透明 WebP 到 web/pet/<动作>/
+  ```
+
+  默认从 `$DSH_HOME/profiles/desktop/node_modules/dsh-pet/assets/webm` 取原片，也可用 `DSH_PET_WEBM` 指定路径。
+- 旧岸 0.10.2 的 `an-shore-garden` JSON 备份可导入本机手账（只导入手账四类正文、时间与编号；不导入评论、配图或星图批注）。
+
+## 验证范围
+
+本仓库自带回归测试：
+
+```sh
+npm test
+```
+
+测试使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验。当前 31 项通过。未验证：真实 Android WebView、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。
+
+## 目录
+
+```text
+index.js            插件入口：HTTP 服务、路由、桥接转发、本机记录、多世界隔离
+web/page.html       潮生手机页面模板
+web/world.js        读 bridge.json 与健康检查
+web/world-status.js 世界状态条
+web/journal*.js     手账与分享
+web/coast.js / post.js / tide.js / voyage-map.js / companion.js / portrait.js  页面交互、出游、衣橱、海景与形象
+web/chat-tools.js   草稿、引用、收藏、搜索、导出
+web/room-lite.js    小屋低画质注入补丁
+web/avatar-*.png    头像状态图
+tools/pet/          dsh-pet 帧导出工具（产物不进仓库）
+tools/companion/    形象渲染源码与重建说明
+tests/              Node 回归测试
+```
+
+## 相关链接
+
+- [dsh-world 主仓库](https://github.com/chenkezhen480/dsh-world)
+- 岸 APK 分发副本（仅安装包，不是本插件）：https://www.npmjs.com/package/an-shore-apk
