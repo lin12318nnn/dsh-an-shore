@@ -28,7 +28,15 @@
 
 ## 安装
 
-从源码打包：
+从 npm 安装或打包（当前 `0.11.2`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
+
+```sh
+npm install dsh-an-shore@0.11.2
+# 或者只取安装包
+npm pack dsh-an-shore@0.11.2
+```
+
+也可以从源码打包：
 
 ```sh
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
