@@ -14,7 +14,7 @@
  * 手机地址形如 http://<局域网 IP>:8899/an/<secret>，App 会在后面拼 /chat。
  */
 import http from 'node:http'
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { gzipSync } from 'node:zlib'
 import { readFileSync, existsSync, writeFileSync, statSync, mkdirSync, readdirSync, realpathSync } from 'node:fs'
@@ -120,6 +120,57 @@ function setup(ctx, config = {}, managed) {
     const wrap = (fn) => (message) => fn(mask(message))
     return { info: wrap(rawLog.info), warn: wrap(rawLog.warn), error: wrap(rawLog.error) }
   })()
+
+  /**
+   * DSH 0.3.0-rc.4 起，宿主 webserver 默认要求已认证 Peer，连插件自己的回环上游请求也先过
+   * connection.authentication。这里用只在内存里的随机秘密注册一个 provider，并创建归属本插件
+   * 作用域的 owner Peer；只给插件发往 dsh-world 的请求加内部头。手机入站头另有白名单，不会
+   * 透传这个头。旧宿主没有 connection.authentication 时保持原来的直连方式。
+   */
+  let hostAuth
+  if (typeof ctx.inject === 'function') {
+    const header = 'x-dsh-an-shore-host-peer'
+    const token = randomBytes(32).toString('hex')
+    ctx.inject(['connection', 'connection.authentication'], (scope) => {
+      const connection = scope?.connection
+      const authentication = connection?.authentication
+      if (typeof connection?.createPeer !== 'function' || typeof authentication?.register !== 'function') return
+      let peer
+      let stopped = false
+      let unregister
+      const stop = async () => {
+        if (stopped) return
+        stopped = true
+        if (hostAuth?.peer === peer) hostAuth = undefined
+        try { await unregister?.() } catch { /* scope 可能已清理 */ }
+        try { await peer?.dispose?.() } catch { /* scope 可能已释放 Peer */ }
+      }
+      try {
+        peer = connection.createPeer({ principal: { kind: 'owner' }, interactions: 'none' })
+        if (!peer || peer.signal?.aborted) throw new Error('宿主没有给出可用的 Peer')
+        unregister = authentication.register({
+          authenticate(request) {
+            if (stopped || peer.signal.aborted) return undefined
+            const supplied = headerValue(request?.headers, header)
+            if (!sameSecret(supplied, token)) return undefined
+            return peer
+          },
+        })
+        hostAuth = { header, token, peer }
+        if (typeof scope?.effect === 'function') scope.effect(() => stop, 'dsh-an-shore 宿主鉴权')
+        else if (typeof ctx.effect === 'function') ctx.effect(() => stop, 'dsh-an-shore 宿主鉴权')
+      } catch (error) {
+        void stop()
+        log.warn('[dsh-an-shore] 宿主鉴权通道没能注册，沿用旧宿主直连：' + (error?.message ?? error))
+      }
+    })
+  }
+  function fetchWorld(input, init = {}) {
+    if (!hostAuth) return fetch(input, init)
+    const headers = new Headers(init.headers)
+    headers.set(hostAuth.header, hostAuth.token)
+    return fetch(input, { ...init, headers })
+  }
 
   const probe = createWorldProbe(managed?.dshHome)
   const world = managed ? { ...probe, homeSessionId: managed.homeSessionId, bridge: id => managed.ready(id) ? managed.door(id) : undefined } : probe
@@ -330,7 +381,7 @@ function setup(ctx, config = {}, managed) {
     }
     const door = world.bridge(wid)
     if (!door) throw new Error('找不到 bridge.json：她的世界生活线没开，或 dsh-world 没开 bridge')
-    const res = await fetch(new URL(door.sayPath, door.origin), {
+    const res = await fetchWorld(new URL(door.sayPath, door.origin), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-dsh-world-token': door.token },
       body: JSON.stringify({ text }),
@@ -572,7 +623,7 @@ function setup(ctx, config = {}, managed) {
     if (!door) return { ok: false, note: '没有 bridge.json，查不了' }
     const prefix = door.sayPath.replace(/\/bridge\/say$/, '') || `/dsh-world/worlds/${worldId()}`
     try {
-      const r = await fetch(`${door.origin}${prefix}/room/js/stage.js`, { signal: AbortSignal.timeout(6000) })
+      const r = await fetchWorld(`${door.origin}${prefix}/room/js/stage.js`, { signal: AbortSignal.timeout(6000) })
       if (!r.ok) return { ok: false, note: `取不到 stage.js（HTTP ${r.status}）` }
       const text = await r.text()
       const missing = []
@@ -634,6 +685,7 @@ function setup(ctx, config = {}, managed) {
       listen: `${opts.host}:${opts.port}${base}`,
       urls: lanUrls(),
       door: door ? { file: door.file, origin: door.origin, sayPath: door.sayPath, name: door.name, token: `…${door.token.slice(-6)}` } : null,
+      hostAuth: hostAuth ? 'peer' : 'direct',
       inflight: (() => {
         const job = laneOf().inflight
         return job ? { id: job.id, status: job.status, busy: job.busy, admitted: Boolean(job.replyTurn), waitedMs: Date.now() - (job.sentAt ?? job.at) } : null
@@ -720,7 +772,7 @@ function setup(ctx, config = {}, managed) {
     if (managed && (!mayAccess(worldId()) || !worldAllowed(req.method, rest))) return send(res, 403, { error: '手机访问权限已关闭' })
     let upstream
     try {
-      upstream = await fetch(target, { method: req.method, headers, body, redirect: managed ? 'manual' : 'follow', signal: AbortSignal.timeout(30_000) })
+      upstream = await fetchWorld(target, { method: req.method, headers, body, redirect: managed ? 'manual' : 'follow', signal: AbortSignal.timeout(30_000) })
     } catch (error) {
       return send(res, 502, { error: `转不出去：${error?.message ?? error}` })
     }
@@ -1599,7 +1651,7 @@ const AUDIO_TYPE = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg:
         if (!door) return send(res, 503, { error: '找不到 bridge.json' })
         const prefix = door.sayPath.replace(/\/bridge\/say$/, '') || `/dsh-world/worlds/${worldId()}`
         try {
-          const upstream = await fetch(`${door.origin}${prefix}/console/photo?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(20_000) })
+          const upstream = await fetchWorld(`${door.origin}${prefix}/console/photo?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(20_000) })
           if (!upstream.ok) return send(res, upstream.status, { error: '取原图失败' })
           const original = Buffer.from(await upstream.arrayBuffer())
           const small = await sharp(original).rotate().resize({ width, withoutEnlargement: true }).jpeg({ quality: 78 }).toBuffer()
@@ -1931,6 +1983,20 @@ export function startManagedAn(ctx, config, access) {
       return closed
     },
   }
+}
+
+function headerValue(headers, name) {
+  if (!headers) return undefined
+  if (typeof headers.get === 'function') return headers.get(name) ?? undefined
+  const raw = headers[name] ?? headers[name.toLowerCase()]
+  return Array.isArray(raw) ? (raw.length === 1 ? raw[0] : undefined) : raw
+}
+
+function sameSecret(supplied, expected) {
+  if (typeof supplied !== 'string') return false
+  const actual = Buffer.from(supplied)
+  const wanted = Buffer.from(expected)
+  return actual.length === wanted.length && timingSafeEqual(actual, wanted)
 }
 
 function escapeHtml(text) {
