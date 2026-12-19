@@ -1,6 +1,6 @@
 {
   "name": "dsh-an-shore",
-  "version": "0.11.1",
+  "version": "0.11.2",
   "description": "岸 · 潮生：给 dsh-world 的独立手机端通道（DSH 插件）。手机浏览器聊天、看小屋、翻手账、看世界状态、出游信箱与多世界隔离。",
   "license": "MIT",
   "type": "module",

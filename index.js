@@ -777,10 +777,10 @@ function setup(ctx, config = {}, managed) {
       return send(res, 502, { error: `转不出去：${error?.message ?? error}` })
     }
     if (managed && !mayAccess(worldId())) return send(res, 403, { error: '手机访问权限已关闭' })
-    if (managed && rest === '/console/snapshot' && req.method === 'GET' && upstream.ok) {
+    // 手机只需要公开的生活状态、今日花费和人设；CfC 私有心境/输出状态无论哪种入口都不外发。
+    if (rest === '/console/snapshot' && req.method === 'GET' && upstream.ok) {
       const snapshot = await upstream.json()
-      // CfC is private to the world. The phone only needs public life status, cost, and persona.
-      delete snapshot.cfc
+      if (snapshot && typeof snapshot === 'object') delete snapshot.cfc
       return send(res, upstream.status, snapshot)
     }
     // 静态资源（脚本、她的立绘和视频）给一小段缓存：手机上每次重开小屋不用把 three.js

@@ -31,7 +31,7 @@ test('an authenticates its own upstream requests with a plugin-scoped host Peer'
         return;
       }
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ worldId: 'default', name: '鲸鲸', budget: { today: { yuan: 0 } } }));
+      res.end(JSON.stringify({ worldId: 'default', name: '鲸鲸', budget: { today: { yuan: 0 } }, cfc: { private: true } }));
       return;
     }
     res.writeHead(admitted ? 404 : 401, { 'content-type': 'application/json' });
@@ -128,7 +128,9 @@ test('an authenticates its own upstream requests with a plugin-scoped host Peer'
     headers: { 'x-dsh-an-shore-host-peer': 'phone-supplied-value-must-not-win' },
   });
   assert.equal(snapshot.status, 200);
-  assert.equal((await snapshot.json()).name, '鲸鲸');
+  const snapshotBody = await snapshot.json();
+  assert.equal(snapshotBody.name, '鲸鲸');
+  assert.equal('cfc' in snapshotBody, false, 'private CfC state must not reach the phone');
   assert.ok(capturedHeader, 'plugin sent its own host-auth header upstream');
   assert.notEqual(capturedHeader, 'phone-supplied-value-must-not-win');
   assert.equal(providers[0].authenticate({ headers: {} }), undefined);

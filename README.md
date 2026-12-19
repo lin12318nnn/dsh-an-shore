@@ -20,7 +20,7 @@
 
 ## 依赖
 
-- DSH（含 `@deepseek-ai/cordis` ^4.0.4）与同一进程里的 **dsh-world**（0.8.11 起；手机状态/控制等能力取决于所用 World 版本与开关）。
+- DSH `0.3.0-rc.4`（含 `@deepseek-ai/cordis` ^4.0.4）与同一进程里的 **dsh-world 0.9.2**（含 `dsh-world-core@0.9.2`；也兼容 0.9.x / 0.8.11 系列，手机状态/控制等能力取决于所用 World 版本与开关）。World 配置里需要开启本地桥：`bridge: true`。
 - **DSH 0.3.0-rc.4+ 的宿主鉴权**：宿主默认 `required` 时，插件会在 `connection.authentication` 可用时自动注册一个只认内存随机秘密的内部 provider，并创建一个归属本插件作用域的 Peer，只给插件发往 dsh-world 的上游请求附带对应请求头。不需要把 DSH 改成 `anonymous`，也不会读取桌面浏览器 Cookie/令牌；`/diag` 里的 `hostAuth` 为 `peer`。旧宿主没有该服务时按原直连方式工作（`direct`）。详见 [兼容性 issue #1](https://github.com/lin12318nnn/dsh-an-shore/issues/1)。
 - Node.js ≥ 20。
 - 可选 `sharp`：手机发图缩略图；没装时退回原图。
@@ -34,7 +34,7 @@
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
 cd dsh-an-shore
 npm pack
-# 得到 dsh-an-shore-0.11.1.tgz
+# 得到 dsh-an-shore-0.11.2.tgz
 ```
 
 把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：
@@ -103,6 +103,7 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 - 宿主鉴权用的内部请求头由插件自己每次启动随机生成并只保存在内存里；手机入口有请求头白名单，不会把同名的手机入站头当成内部凭证。上游路径仍受本插件的 `WORLD_READ` / `WORLD_WRITE` 白名单限制。
 - 需要跨网时可用 Tailscale / ZeroTier / WireGuard 等虚拟局域网，或显式配置 Cloudflare Quick Tunnel（`tunnel: cloudflare`），后者默认关闭；quick tunnel 的 TLS 在 Cloudflare 边缘终止，并非常规端到端私有网络，地址每次会变。
 - 页面和 picture/文件接口随 World 版本而变；本仓库不替 World 做权限判断，所有 World 侧授权仍由 dsh-world 控制。
+- 手机拿到的 `/w/console/snapshot` 会先移除 World 快照里的 `cfc` 私有状态；独立安装和内置管理入口使用同一规则，页面本身也不读取该字段。
 - 未进行完整安全审计，也未在真机、真实模型或真实公网环境验收；见「验证范围」。
 
 ## 资源与许可
@@ -128,7 +129,7 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 npm test
 ```
 
-测试使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，以及宿主要求 Peer 时内部鉴权头带上游、注销时撤回 provider 与释放 Peer。当前 32 项通过。另用 DSH 0.3.0-rc.4 的 `@deepseek-ai/cordis@4.2.1` + `dsh-host-webserver` + `dsh-client-connection` 实际跑过：无凭证直连 `/console/snapshot` 返回 401，经岸代理返回 200。未验证：真实 Android WebView、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。
+测试使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，以及宿主要求 Peer 时内部鉴权头带上游、注销时撤回 provider 与释放 Peer、快照移除 `cfc`。当前 32 项通过。另用 DSH 0.3.0-rc.4 的 `@deepseek-ai/cordis@4.2.1` + `dsh-host-webserver` + `dsh-client-connection` 实际跑过：无凭证直连 `dsh-world-core@0.9.2` 的 `/console/snapshot` 返回 401，经岸代理返回 200，今日花费字段与页面一致。未验证：真实 Android WebView、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。
 
 ## 目录
 
