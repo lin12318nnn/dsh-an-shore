@@ -1,6 +1,6 @@
 {
   "name": "dsh-an-shore",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "description": "岸 · 潮生：给 dsh-world 的独立手机端通道（DSH 插件）。手机浏览器聊天、看小屋、翻手账、看世界状态、出游信箱与多世界隔离。",
   "license": "MIT",
   "type": "module",
@@ -21,7 +21,8 @@
     "test": "node --test tests/*.test.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.16.0",
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
   },
   "dependencies": {
     "schemastery": "^3.18.0"
@@ -32,6 +33,23 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "compatibility": {
+      "dshReleases": {
+        "0.2.1-rc.2": "compatible",
+        "0.2.1-rc.3": "compatible",
+        "0.2.1-rc.4": "compatible",
+        "0.2.1-rc.5": "compatible",
+        "0.2.2-rc.1": "compatible",
+        "0.2.2-rc.2": "compatible",
+        "0.2.2-rc.3": "compatible",
+        "0.2.2-rc.4": "compatible",
+        "0.2.2-rc.5": "compatible",
+        "0.3.0-rc.1": "compatible",
+        "0.3.0-rc.2": "compatible",
+        "0.3.0-rc.3": "compatible",
+        "0.3.0-rc.4": "compatible"
+      }
     }
   },
   "repository": {

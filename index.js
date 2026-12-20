@@ -122,10 +122,10 @@ function setup(ctx, config = {}, managed) {
   })()
 
   /**
-   * DSH 0.3.0-rc.4 起，宿主 webserver 默认要求已认证 Peer，连插件自己的回环上游请求也先过
+   * DSH 0.3.0-rc.1 起，宿主 webserver 默认要求已认证 Peer，连插件自己的回环上游请求也先过
    * connection.authentication。这里用只在内存里的随机秘密注册一个 provider，并创建归属本插件
    * 作用域的 owner Peer；只给插件发往 dsh-world 的请求加内部头。手机入站头另有白名单，不会
-   * 透传这个头。旧宿主没有 connection.authentication 时保持原来的直连方式。
+   * 透传这个头。0.2.1 / 0.2.2 旧宿主没有 connection.authentication 时保持原来的直连方式。
    */
   let hostAuth
   if (typeof ctx.inject === 'function') {

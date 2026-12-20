@@ -20,20 +20,25 @@
 
 ## 依赖
 
-- DSH `0.3.0-rc.4`（含 `@deepseek-ai/cordis` ^4.0.4）与同一进程里的 **dsh-world 0.9.2**（含 `dsh-world-core@0.9.2`；也兼容 0.9.x / 0.8.11 系列，手机状态/控制等能力取决于所用 World 版本与开关）。World 配置里需要开启本地桥：`bridge: true`。
-- **DSH 0.3.0-rc.4+ 的宿主鉴权**：宿主默认 `required` 时，插件会在 `connection.authentication` 可用时自动注册一个只认内存随机秘密的内部 provider，并创建一个归属本插件作用域的 Peer，只给插件发往 dsh-world 的上游请求附带对应请求头。不需要把 DSH 改成 `anonymous`，也不会读取桌面浏览器 Cookie/令牌；`/diag` 里的 `hostAuth` 为 `peer`。旧宿主没有该服务时按原直连方式工作（`direct`）。详见 [兼容性 issue #1](https://github.com/lin12318nnn/dsh-an-shore/issues/1)。
-- Node.js ≥ 20。
+- **DSH 全版本兼容**：支持 **0.2.1-rc.2+、0.2.2-rc.1+、0.3.0-rc.1+**（`package.json` 的 `engines.dsh` 与 `dsh-world` 同一范围；含 `@deepseek-ai/cordis` ^4.0.4），并逐个在真实宿主包上验证了 **13 个版本**：
+  - `0.2.1-rc.2 / rc.3 / rc.4 / rc.5`（Cordis 4.0.5）
+  - `0.2.2-rc.1 / rc.2 / rc.3 / rc.4 / rc.5`（Cordis 4.1.0）
+  - `0.3.0-rc.1 / rc.2`（Cordis 4.2.0）、`rc.3 / rc.4`（Cordis 4.2.1）
+  - 更早的 DSH（早于 `0.2.1-rc.2`）不在 `dsh-world` 支持范围，本插件也不承诺支持。
+- 同一进程里的 **dsh-world 0.9.2**（含 `dsh-world-core@0.9.2`；也兼容 0.9.x / 0.8.11 系列，手机状态/控制等能力取决于所用 World 版本与开关）。World 配置里需要开启本地桥：`bridge: true`。
+- **宿主鉴权按 DSH 版本自动切换**：DSH `0.3.0-rc.1` 起，宿主默认 `required`，插件会在 `connection.authentication` 可用时自动注册一个只认内存随机秘密的内部 provider，并创建一个归属本插件作用域的 Peer，只给插件发往 dsh-world 的上游请求附带对应请求头。不需要把 DSH 改成 `anonymous`，也不会读取桌面浏览器 Cookie/令牌；`/diag` 里的 `hostAuth` 为 `peer`。`0.2.1` / `0.2.2` 没有 `connection.authentication`，保持原来的直连方式（`/diag` 为 `direct`）。详见 [兼容性 issue #1](https://github.com/lin12318nnn/dsh-an-shore/issues/1)。
+- Node.js ≥ 22.16.0。
 - 可选 `sharp`：手机发图缩略图；没装时退回原图。
 - 可选 `cloudflared`：只有配置 `tunnel: cloudflare` 才用到，默认关闭。
 
 ## 安装
 
-从 npm 安装或打包（当前 `0.11.2`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
+从 npm 安装或打包（当前 `0.11.3`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
 
 ```sh
-npm install dsh-an-shore@0.11.2
+npm install dsh-an-shore@0.11.3
 # 或者只取安装包
-npm pack dsh-an-shore@0.11.2
+npm pack dsh-an-shore@0.11.3
 ```
 
 也可以从源码打包：
@@ -42,7 +47,7 @@ npm pack dsh-an-shore@0.11.2
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
 cd dsh-an-shore
 npm pack
-# 得到 dsh-an-shore-0.11.2.tgz
+# 得到 dsh-an-shore-0.11.3.tgz
 ```
 
 把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：
@@ -137,7 +142,15 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 npm test
 ```
 
-测试使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，以及宿主要求 Peer 时内部鉴权头带上游、注销时撤回 provider 与释放 Peer、快照移除 `cfc`。当前 32 项通过。另用 DSH 0.3.0-rc.4 的 `@deepseek-ai/cordis@4.2.1` + `dsh-host-webserver` + `dsh-client-connection` 实际跑过：无凭证直连 `dsh-world-core@0.9.2` 的 `/console/snapshot` 返回 401，经岸代理返回 200，今日花费字段与页面一致。未验证：真实 Android WebView、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。
+测试使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，宿主要求 Peer 时内部鉴权头带上游、注销时撤回 provider 与释放 Peer、快照移除 `cfc`，以及 `engines.dsh` / 兼容版本表的完整性。当前 33 项通过。
+
+**DSH 版本矩阵实测**：对上面列出的 13 个版本，分别安装该版本真实的 `@deepseek-ai/dsh-host-webserver`、`@deepseek-ai/dsh-client-connection`、`@deepseek-ai/dsh-scope` 与匹配的 `@deepseek-ai/cordis`，再加载本插件访问模拟的 World 路由（`/console/snapshot` 默认鉴权、`/bridge/say` anonymous）：
+
+- `0.2.1-*` / `0.2.2-*`：直连快照 200，`hostAuth=direct`；经岸代理快照 200，`name` / `budget.today.yuan` 正常、`cfc` 已移除，递话 202。
+- `0.3.0-rc.1..rc.4`：直连快照 401，`hostAuth=peer`；经岸代理 200，`name` / `budget.today.yuan` 正常、`cfc` 已移除，递话 202。
+- 另用真实 `dsh-world-core@0.9.2` 的 `consoleRoute` 在 DSH `0.3.0-rc.4` 上验证：直连 401，经岸代理 200。
+
+未验证：真实 Android WebView、完整 DSH 桌面应用里的升级/安装流程、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。
 
 ## 目录
 
