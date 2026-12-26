@@ -139,18 +139,36 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 本仓库自带回归测试：
 
 ```sh
-npm test
+npm test                   # 假宿主 / 本机 HTTP / 页面 JS 回归（33 项）
+npm run test:dsh-matrix    # 真实 DSH 0.3.0-rc.1..rc.4 宿主矩阵（10 项 × 4 版本）
 ```
 
-测试使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，宿主要求 Peer 时内部鉴权头带上游、注销时撤回 provider 与释放 Peer、快照移除 `cfc`，以及 `engines.dsh` / 兼容版本表的完整性。当前 33 项通过。
+`npm test` 使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，以及 `engines.dsh` / 兼容版本表的完整性。当前 33 项通过。
 
-**DSH 版本矩阵实测**：对上面列出的 13 个版本，分别安装该版本真实的 `@deepseek-ai/dsh-host-webserver`、`@deepseek-ai/dsh-client-connection`、`@deepseek-ai/dsh-scope` 与匹配的 `@deepseek-ai/cordis`，再加载本插件访问模拟的 World 路由（`/console/snapshot` 默认鉴权、`/bridge/say` anonymous）：
+### 真实 DSH 宿主矩阵（`npm run test:dsh-matrix`）
 
-- `0.2.1-*` / `0.2.2-*`：直连快照 200，`hostAuth=direct`；经岸代理快照 200，`name` / `budget.today.yuan` 正常、`cfc` 已移除，递话 202。
-- `0.3.0-rc.1..rc.4`：直连快照 401，`hostAuth=peer`；经岸代理 200，`name` / `budget.today.yuan` 正常、`cfc` 已移除，递话 202。
-- 另用真实 `dsh-world-core@0.9.2` 的 `consoleRoute` 在 DSH `0.3.0-rc.4` 上验证：直连 401，经岸代理 200。
+`tests/dsh-host-matrix.mjs` 会对 `0.3.0-rc.1`、`rc.2`（Cordis `4.2.0`）和 `rc.3`、`rc.4`（Cordis `4.2.1`）逐个安装该版本真实的 `@deepseek-ai/dsh-host-webserver`、`@deepseek-ai/dsh-client-connection`、`@deepseek-ai/dsh-scope` 与匹配的 `@deepseek-ai/cordis`，再把当前工作树 `npm pack` 后的 `dsh-an-shore` 安装包装进版本目录运行 `tests/dsh-host-matrix-runner.mjs`。缓存默认在 `.matrix/`（已 gitignore，可用 `DSH_MATRIX_DIR` 改位置），也可用 `DSH_MATRIX_ONLY=0.3.0-rc.4` 只跑一版。矩阵默认在缓存根目录安装可选依赖 `sharp`，因此 `/thumb` 也真实执行，不会跳过。
 
-未验证：真实 Android WebView、完整 DSH 桌面应用里的升级/安装流程、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。
+模拟 World 通过**一个挂载在 `/dsh-world/worlds/default` 的 required-auth 前缀路由**（`auth: 'required'`）响应所有上游请求，包括 `/bridge/say`（比真实 World 的 anonymous bridge 更严格）。未认证和伪造 `x-dsh-an-shore-host-peer` 的直连请求对四个基础端点都返回 401，且不会进入路由处理器。插件启动后只调用一次真实的 `connection.createPeer({ principal: { kind: 'owner' }, interactions: 'none' })`；矩阵通过原型观察点捕获该 Peer，并逐个上游请求断言路由处理器收到的就是同一个对象。每个上游请求还必须带插件自己的 `x-dsh-an-shore-host-peer`，且不能等于手机伪造值；手机发来的 `x-dsh-world-token`、`x-phone-only`、`cookie`、`authorization` 也不得出现在上游（`hand` 的 `x-dsh-world-token` 必须来自 `bridge.json`，不是手机头）。
+
+每个版本 10 项检查，覆盖所有 `fetchWorld` 调用路径与 `proxyWorld` 关键端点：
+
+1. 未认证/伪造内部头的直连请求在四个基础端点全部 401，处理器未被命中；
+2. 插件经真实宿主注册了自己的单个 owner Peer，`/diag.hostAuth === 'peer'`；
+3. `proxyWorld` → `GET /w/console/snapshot`：200，`name` / `budget.today.yuan` 正常，`cfc` 被移除，上游收到自有 Peer；
+4. `proxyWorld` → `GET /w/console/photo?id=photo-1`：原样返回 PNG 字节，上游收到自有 Peer；
+5. `proxyWorld` → `GET /w/room-lite/js/stage.js`：上游真实取 `/room/js/stage.js`，返回低画质替换后的脚本（`shadowMap=false` / `1024` / `samples: 0`），上游收到自有 Peer；
+6. `GET /diag` → `probeRoomPatch` 取上游 `/room/js/stage.js`，`小屋低画质补丁` 检查通过，上游收到自有 Peer；
+7. `POST /say` → `enqueue`/`pump` → `hand` → 上游 `POST /bridge/say`：返回 202，手递带 `bridge.json` 的 `x-dsh-world-token`、原文字与自有 Peer；
+8. `GET /thumb?id=photo-1&w=320` → 上游 `GET /console/photo?id=photo-1`：经真实 `sharp` 输出 JPEG，上游收到自有 Peer；
+9. `proxyWorld` → `POST /w/console/modules`（`allowRemoteManagement: true`）：保留 `x-dsh-world: 1` 与 JSON 请求体，上游收到自有 Peer；
+10. `POST /w/bridge/say` 直接走手机代理必须 403，且没有任何上游请求。
+
+本机实跑结果：**4/4 版本通过，每版 10 项检查，`thumb=covered`**。`npm test` 的假宿主回归仍保留原有 peer 鉴权、快照 `cfc` 移除、注销时撤回 provider 与释放 Peer 等断言，不重复替代真实宿主矩阵。
+
+**其他版本兼容**：0.2.1-rc.2..rc.5、0.2.2-rc.1..rc.5、0.3.0-rc.1..rc.4 共 13 个在支持范围内的版本曾在 0.11.3 发布前逐个用真实宿主包验证基础快照/递话；其中 0.2.1 / 0.2.2 无 `connection.authentication`，走 `hostAuth=direct`；0.3.0 rc.1..rc.4 走 `hostAuth=peer`。另在 DSH `0.3.0-rc.4` 上接真实 `dsh-world-core@0.9.2` 的 `consoleRoute` 验证过直连 401、经岸代理 200。
+
+未验证：真实 Android WebView、完整 DSH 桌面应用里的升级/安装流程、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。宿主矩阵的 World 是本地假路由，但宿主 HTTP 服务、连接鉴权、Cordis 服务与插件安装包均为真实版本。
 
 ## 目录
 

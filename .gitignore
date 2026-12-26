@@ -1,4 +1,5 @@
 node_modules/
+.matrix/
 *.tgz
 artifacts/
 web/pet/

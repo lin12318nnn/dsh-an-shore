@@ -18,7 +18,9 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:dsh-matrix": "node tests/dsh-host-matrix.mjs",
+    "test:all": "npm test && npm run test:dsh-matrix"
   },
   "engines": {
     "node": ">=22.16.0",
