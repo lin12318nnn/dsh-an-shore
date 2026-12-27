@@ -71,6 +71,9 @@ export const Config = Schema
         .default('')
         .description("跨网用的隧道：'cloudflare' = 启动时自动拉 cloudflared 开一条 quick tunnel（地址每次变）；'' = 只留局域网。"),
       cloudflaredPath: Schema.string().default('').description('cloudflared.exe 的路径；留空就找 <插件目录>/bin 和本机已知位置。'),
+      publicBase: Schema.string()
+        .default('')
+        .description('对外访问的根地址（挂在反向代理/第三入口后面时手动指定，如 http://10.166.166.1:3081 或 https://example.com/prefix）。留空则按请求头 X-Forwarded-Host / Host 推断。'),
     })
   : undefined
 
@@ -85,6 +88,7 @@ const DEFAULTS = {
   replyTimeoutSec: 600,
   tunnel: '',
   cloudflaredPath: '',
+  publicBase: '',
 }
 
 const RESULT_KEEP_MS = 30 * 60_000
@@ -618,6 +622,71 @@ function setup(ctx, config = {}, managed) {
     return urls
   }
 
+  // ---- 对外地址（自报） ----
+  // 岸可以挂在反向代理/第三入口后面（例如别的插件把 /an/ 原路径转给本插件的 8899）。
+  // 那种场景里 opts.port 只是本机监听口，发给手机就是打不开的地址。所以对外报地址按：
+  // publicBase 配置 → X-Forwarded-* 头 → Host 头 → 退回 opts.port 的顺序取。
+  // 这些只影响「岸告诉别人自己在哪里」，不影响监听与口令校验。
+  function headerOne(value) {
+    const first = Array.isArray(value) ? value[0] : value
+    return String(first ?? '').split(',')[0].trim()
+  }
+  function cleanHost(value) {
+    const host = headerOne(value)
+    if (!host || host.length > 260) return ''
+    return /^(?:[A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])(?::\d{1,5})?$/.test(host) ? host : ''
+  }
+  function cleanProto(value) {
+    const proto = headerOne(value).toLowerCase()
+    return proto === 'http' || proto === 'https' ? proto : ''
+  }
+  function normalizePublicBase(value) {
+    if (typeof value !== 'string' || !value.trim()) return ''
+    const raw = value.trim().replace(/\/+$/, '')
+    try {
+      const parsed = new URL(raw)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return ''
+      if (parsed.search || parsed.hash) return ''
+      return raw
+    } catch { return '' }
+  }
+  const publicBase = normalizePublicBase(opts.publicBase)
+  if (opts.publicBase && !publicBase) {
+    log.warn(`[dsh-an-shore] publicBase 不是 http(s) 根地址，已忽略：${opts.publicBase}`)
+  }
+
+  /** 这次请求的对外根地址（不带 /an/<secret>）。没有任何人告诉我们对外地址时返回 null。 */
+  function requestOrigin(req) {
+    if (publicBase) return publicBase
+    const headers = req?.headers ?? {}
+    const forwardedHost = cleanHost(headers['x-forwarded-host'])
+    let host = forwardedHost || cleanHost(headers.host)
+    if (!host) return null
+    if (forwardedHost && host.indexOf(':') === -1) {
+      const fwdPort = headerOne(headers['x-forwarded-port'])
+      if (/^\d{1,5}$/.test(fwdPort) && Number(fwdPort) >= 1 && Number(fwdPort) <= 65535) host += ':' + fwdPort
+    }
+    const proto = cleanProto(headers['x-forwarded-proto']) || 'http'
+    return `${proto}://${host}`
+  }
+
+  function portOfOrigin(origin) {
+    if (!origin) return opts.port
+    try {
+      const parsed = new URL(origin)
+      if (parsed.port) return Number(parsed.port)
+      return parsed.protocol === 'https:' ? 443 : 80
+    } catch { return opts.port }
+  }
+
+  /** 手机/设置页看到的地址列表：对外能用的那条排第一，本机网卡地址只作补充。 */
+  function publicUrls(req) {
+    const origin = requestOrigin(req)
+    const urls = origin ? [`${origin}${base}`] : []
+    for (const one of lanUrls()) if (!urls.includes(one)) urls.push(one)
+    return urls
+  }
+
   /** 小屋的低画质是靠替换 stage.js 里那几行实现的，dsh-world 一升级就可能对不上。 */
   async function probeRoomPatch(door) {
     if (!door) return { ok: false, note: '没有 bridge.json，查不了' }
@@ -676,14 +745,17 @@ function setup(ctx, config = {}, managed) {
     return out
   }
 
-  async function diag() {
+  async function diag(req) {
     const door = world.bridge(worldId())
+    const origin = requestOrigin(req)
     return {
       now: new Date().toISOString(),
       world: worldId(),
       home: world.homeSessionId(worldId()) ?? null,
-      listen: `${opts.host}:${opts.port}${base}`,
-      urls: lanUrls(),
+      // listen = 这次请求能从外面用到的地址（反代后面时是反代入口）；bind = 本机实际绑的口
+      listen: origin ? `${origin}${base}` : `${opts.host}:${opts.port}${base}`,
+      bind: `${opts.host}:${opts.port}`,
+      urls: publicUrls(req),
       door: door ? { file: door.file, origin: door.origin, sayPath: door.sayPath, name: door.name, token: `…${door.token.slice(-6)}` } : null,
       hostAuth: hostAuth ? 'peer' : 'direct',
       inflight: (() => {
@@ -1304,7 +1376,8 @@ const AUDIO_TYPE = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg:
     }
     if (path === `${base}/health` && req.method === 'GET') {
       const door = world.bridge(worldId())
-      return send(res, 200, { ok: true, name: door?.name ?? null, port: opts.port })
+      const origin = requestOrigin(req)
+      return send(res, 200, { ok: true, name: door?.name ?? null, port: portOfOrigin(origin), origin })
     }
     /**
      * 可选的世界列表。默认世界永远在里面，worldIds 只用来补「还能切到哪」。
@@ -1321,7 +1394,7 @@ const AUDIO_TYPE = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg:
       // 自检里有 fetch，得等一下；出错了也要把能给的给出去
       void (async () => {
         try {
-          return send(res, 200, await diag())
+          return send(res, 200, await diag(req))
         } catch (error) {
           return send(res, 500, { error: `自检失败：${error?.message ?? error}` })
         }
@@ -1332,7 +1405,7 @@ const AUDIO_TYPE = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg:
       return send(res, 200, {
         world: worldId(),
         settings,
-        urls: lanUrls(),
+        urls: publicUrls(req),
         publicUrl: tunnel.url ? `${tunnel.url}${base}` : null,
         tunnel: { on: tunnel.on, restarts: tunnel.restarts, lastError: tunnel.lastError },
         name: world.bridge(worldId())?.name ?? null,

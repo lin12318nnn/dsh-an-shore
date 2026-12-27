@@ -33,12 +33,12 @@
 
 ## 安装
 
-从 npm 安装或打包（当前 `0.11.3`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
+从 npm 安装或打包（当前 `0.11.4`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
 
 ```sh
-npm install dsh-an-shore@0.11.3
+npm install dsh-an-shore@0.11.4
 # 或者只取安装包
-npm pack dsh-an-shore@0.11.3
+npm pack dsh-an-shore@0.11.4
 ```
 
 也可以从源码打包：
@@ -47,7 +47,7 @@ npm pack dsh-an-shore@0.11.3
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
 cd dsh-an-shore
 npm pack
-# 得到 dsh-an-shore-0.11.3.tgz
+# 得到 dsh-an-shore-0.11.4.tgz
 ```
 
 把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：
@@ -78,9 +78,10 @@ npm pack
     replyTimeoutSec: 600         # 一次回复的最长等待秒数
     tunnel: ''                   # 默认关闭；只用可信局域网时留空
     cloudflaredPath: ''          # 可选，cloudflared 可执行文件路径
+    publicBase: ''               # 挂在反向代理/第三入口后面时的对外根地址；留空按请求头推断
 ```
 
-`port` 为有效端口且 `secret` 合法才启动监听；默认 `port: 0` 不开。修改 `index.js` 或配置后需完整重启 DSH，再刷新手机页（改变了 `index.js` 引用的页面文件时，页面按 mtime 重新读取；但浏览器可能缓存在 WebView 里，重开页面更稳妥）。
+`port` 为有效端口且 `secret` 合法才启动监听；默认 `port: 0` 不开。修改 `index.js` 或配置后需**完整重启 DSH**（代理和插件都在 DSH 启动时组装，只改文件不重启看到的是 404 或旧地址），再刷新手机页（改变了 `index.js` 引用的页面文件时，页面按 mtime 重新读取；但浏览器可能缓存在 WebView 里，重开页面更稳妥）。
 
 手机地址形如：
 
@@ -89,6 +90,14 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 ```
 
 多世界时默认打开 `worldId`，在页面顶栏切换；也可显式带 `?world=<id>`。只有配置里列出的世界能访问，非法或已移除的世界 id 会退回默认世界。
+
+### 挂在反向代理 / 第三入口后面
+
+岸可以挂在反向代理或其他插件的入口后面（例如让一个代理把 `/an/` 开头的请求按原路径转给 `127.0.0.1:8899`），手机只记一个入口就行。要求只有一条：**保留 `/an/<secret>/` 前缀、原路径转发、不裁剪路径**；能把 `Host` 或 `X-Forwarded-*` 透传更好。
+
+- 自报地址按 `publicBase` 配置 → `X-Forwarded-Host`（配合 `X-Forwarded-Proto` / `X-Forwarded-Port`）→ 请求的 `Host` → 本机监听口的顺序取：`/health` 的 `port` / `origin`、`/settings` 的 `urls[0]`、`/diag` 的 `listen` / `urls[0]` 都会是对外能用的那条；`/diag.bind` 永远是本机实际绑的地址。
+- 反代改写了 `Host` 又没带 `X-Forwarded-*` 时，配 `publicBase`（对外根地址，如 `http://10.166.166.1:3081`，也可带路径前缀如 `https://example.com/prefix`），它优先于所有请求头；不能带 `?` 或 `#`，非法值会忽略并记一条警告。
+- 这些只影响「岸告诉别人自己在哪里」，不影响监听和口令校验（`base` 仍由 `secret` 算出，转发不改路径就不会出问题）。
 
 ## 接口
 
@@ -143,7 +152,7 @@ npm test                   # 假宿主 / 本机 HTTP / 页面 JS 回归（33 项
 npm run test:dsh-matrix    # 真实 DSH 0.3.0-rc.1..rc.4 宿主矩阵（10 项 × 4 版本）
 ```
 
-`npm test` 使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，以及 `engines.dsh` / 兼容版本表的完整性。当前 33 项通过。
+`npm test` 使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，以及 `engines.dsh` / 兼容版本表的完整性。反代/第三入口的自报地址（`X-Forwarded-*`、`Host`、`publicBase`、非法 `publicBase` 回落）由 `tests/an-public-origin.test.js` 的 4 项覆盖。当前 37 项通过（含 `an-public-origin.test.js` 的 4 项）。
 
 ### 真实 DSH 宿主矩阵（`npm run test:dsh-matrix`）
 
