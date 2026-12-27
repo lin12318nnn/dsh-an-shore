@@ -131,8 +131,8 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 ## 资源与许可
 
 - 本仓库源码与页面为 MIT（见 [LICENSE](LICENSE)）。
-- 前端 `web/companion-licenses.txt` 记录形象组件所用的第三方库许可；`tools/companion/` 是源码工具（esbuild / three / @pixiv/three-vrm / fflate），其打包输出 `companion-kit.js` 不在仓库中，使用前请核对许可与来源。
-- `web/avatar-*.png` 为页面自带头像图；`web/atlas.json`、`web/bobo.glb`、`web/companion-kit.js` **不自带**：画册默认用占位海景，形象用原装；可通过页面「更多」导入自己有权使用的 `.anart` 画册资源。本仓库没有外部 CDN。
+- 前端 `web/companion-licenses.txt` 记录形象组件所用的第三方库许可；`tools/companion/` 是源码工具（esbuild / three / @pixiv/three-vrm / fflate），其打包输出 `web/companion-kit.js`（已随仓库的 `web/` 分发，镜像里才带）与示例形象 `web/bobo.glb` 一起让「衣橱 / 更换形象」可用；再发布时请连同这两个文件一起更新。
+- `web/avatar-*.png` 为页面自带头像图；`web/atlas.json` **不自带**：画册默认用占位海景；可通过页面「更多」导入自己有权使用的 `.anart` 画册资源。本仓库没有外部 CDN。
 - 可选小人的动画帧来自 `dsh-pet`（作者 PC2005-cloud，素材禁止商用、公开二创须署名），帧文件不进仓库；装好 `dsh-pet` 后运行：
 
   ```sh
