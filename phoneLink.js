@@ -6,7 +6,7 @@ import { spawn, execFile } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
-import { networkInterfaces } from 'node:os';
+import { homedir, networkInterfaces } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -102,7 +102,7 @@ export function parsePeerStatus(table, phoneIpv4, prefixLength) {
  * 同一个进程里只应该有一个宿主（dsh-an-shore 的 index.js 在 setup 里建一份，多世界共用）。
  */
 export function createPhoneLinkHost(options = {}) {
-  const dshHome = options.dshHome || process.env.DSH_HOME || join(resolve(process.env.HOME || '.'), '.dsh');
+  const dshHome = options.dshHome || process.env.DSH_HOME || join(homedir(), '.dsh');
   const root = options.root || join(dshHome, 'an-shore-host');
   const configPath = join(root, 'config.json');
   const logPath = join(root, 'shore-host.log');
