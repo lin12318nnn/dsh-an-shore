@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>岸桥 · 配对二维码</title>
+<style>
+  :root { color-scheme: light; --bg:#fbfcfd; --text:#12171c; --dim:#78868f; --line:#e3ebf1; --soft:#f1f6f9; --accent:#b9542f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 22px 14px 40px; background: var(--bg); color: var(--text); font: 15px/1.55 system-ui, -apple-system, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif; }
+  .card { max-width: 420px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 18px 18px 16px; box-shadow: 0 10px 30px rgba(18, 23, 28, .06); }
+  h1 { margin: 0 0 4px; font-size: 18px; }
+  .dim { color: var(--dim); font-size: 13px; }
+  .status { display: flex; align-items: center; gap: 8px; margin: 14px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-weight: 600; font-size: 14px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #d9921e; }
+  .dot.ok { background: #1f9d63; } .dot.bad { background: #d04a37; }
+  #qrWrap { text-align: center; margin: 12px 0 6px; }
+  #qr { width: 232px; height: 232px; max-width: 100%; border-radius: 16px; border: 1px solid var(--line); padding: 8px; background: #fff; }
+  #qrWrap.hide { display: none; }
+  .meta { font-size: 12.5px; color: var(--dim); text-align: center; word-break: break-all; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  button { appearance: none; border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 13.5px; padding: 8px 14px; min-height: 36px; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .5; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--dim); font-size: 13px; }
+  pre { margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; white-space: pre-wrap; word-break: break-all; max-height: 160px; overflow: auto; }
+  .tip { margin-top: 12px; font-size: 12px; color: var(--dim); }
+  .warn { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fdf1ec; color: #8a4a2f; font-size: 13px; }
+  .warn[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>岸桥 · 配对二维码</h1>
+  <div class="dim">电脑端由 dsh-an-shore 插件托管（EasyTier）。手机「岸·潮生」扫码即可连接。</div>
+  <div class="status"><span class="dot" id="dot"></span><span id="statusText">正在读连接状态…</span></div>
+  <div id="qrWrap" class="hide"><img id="qr" alt="扫码配对二维码"></div>
+  <div class="meta" id="meta"></div>
+  <div id="warn" class="warn" hidden></div>
+  <div class="row">
+    <button id="bReconnect" type="button">重连核心</button>
+    <button id="bCopy" type="button">复制配对码</button>
+    <button id="bRegenerate" type="button" class="primary">重新生成配对码</button>
+  </div>
+  <details id="manualWrap" hidden>
+    <summary>手动配对码（扫不出来时用）</summary>
+    <pre id="payload"></pre>
+  </details>
+  <div class="tip">二维码和配对码里含连接口令，只给信任的手机扫，不要截图外传。重新生成会换掉网络口令，之前扫过码的手机需要重扫。</div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var busy = '';
+  var timer = 0;
+
+  function headers() { return { 'content-type': 'application/json', 'x-dsh-world': '1' }; }
+  function say(text, kind) {
+    $('statusText').textContent = text || '';
+    $('dot').className = 'dot' + (kind ? ' ' + kind : '');
+  }
+  function act(path, body, okText) {
+    if (busy) return;
+    busy = path;
+    setButtons();
+    fetch(path, { method: 'POST', headers: headers(), body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok && j && !j.error) j.error = 'HTTP ' + r.status; return j; }); })
+      .then(function (j) {
+        busy = '';
+        setButtons();
+        if (!j || j.ok === false) { showWarn((j && j.error) || '操作没有成功'); }
+        else { clearWarn(); }
+        if (j && j.payload) showPairing(j);
+        if (j && j.status && typeof j.status === 'object') showStatus(j.status);
+        if (okText) say(okText, '');
+        loadStatus();
+      })
+      .catch(function (e) { busy = ''; setButtons(); showWarn('操作失败：' + ((e && e.message) || e)); });
+  }
+  function setButtons() {
+    $('bReconnect').disabled = !!busy;
+    $('bRegenerate').disabled = !!busy;
+    $('bReconnect').textContent = busy === 'link/reconnect' ? '重启中…' : '重连核心';
+    $('bRegenerate').textContent = busy === 'link/regenerate' ? '生成中…' : '重新生成配对码';
+  }
+  function showWarn(text) { var w = $('warn'); if (!text) { w.hidden = true; return; } w.hidden = false; w.textContent = text; }
+  function clearWarn() { $('warn').hidden = true; }
+  function showStatus(s) {
+    if (!s) return;
+    if (s.connected) say(s.status || '手机已连接', s.p2p ? 'ok' : '');
+    else if (s.core) say(s.status || '等待手机连接…', '');
+    else say(s.status || '连接核心没在跑', 'bad');
+  }
+  function showPairing(j) {
+    if (!j || !j.ok) return;
+    $('qrWrap').className = j.qr ? '' : 'hide';
+    if (j.qr) $('qr').src = j.qr;
+    $('manualWrap').hidden = !j.payload;
+    $('payload').textContent = j.payload || '';
+    $('meta').textContent = (j.networkName ? '网络 ' + j.networkName + ' · ' : '') + (j.host ? '电脑 ' + j.host + ':' + j.port + ' · ' : '') + (j.phoneIp ? '手机 ' + j.phoneIp : '');
+    if (j.qrError) showWarn('二维码生成失败：' + j.qrError + '（可以复制下面的配对码手动配对）');
+    if (j.status) showStatus(j.status);
+  }
+  function loadStatus() {
+    fetch('link/status', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) {
+        if (s && s.available === false) {
+          say('未找到连接核心', 'bad');
+          $('qrWrap').className = 'hide';
+          $('manualWrap').hidden = true;
+          showWarn('把 EasyTier 的 easytier-core 与 easytier-cli 放到 $DSH_HOME/an-shore-host/easytier/ 后重启 DSH，这里就会出现二维码。');
+          setButtons();
+          return;
+        }
+        showStatus(s);
+      })
+      .catch(function (e) { say('读不到连接状态：' + ((e && e.message) || e), 'bad'); });
+  }
+  function loadPairing() {
+    fetch('link/pairing', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || j.ok === false) {
+          if (j && j.available === false) say('未找到连接核心', 'bad');
+          return;
+        }
+        showPairing(j);
+      })
+      .catch(function () { /* 状态轮询会把错误显示出来 */ });
+  }
+  $('bReconnect').addEventListener('click', function () { act('link/reconnect', {}, '核心已重启，等手机重新连上。'); });
+  $('bRegenerate').addEventListener('click', function () {
+    if (typeof confirm === 'function' && !confirm('重新生成配对码会换掉网络口令，之前扫过码的手机会连不上，需要重新扫码。继续吗？')) return;
+    act('link/regenerate', {}, '配对码已更新，旧手机需要重新扫码。');
+  });
+  $('bCopy').addEventListener('click', function () {
+    var text = $('payload').textContent || '';
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { say('已复制配对码', 'ok'); }, function () { say('复制失败，请手动选中下方配对码', ''); });
+    } else { say('当前环境不能自动复制，请手动选中下方配对码', ''); }
+  });
+  loadStatus();
+  loadPairing();
+  timer = setInterval(loadStatus, 5000);
+})();
+</script>
+</body>
+</html>

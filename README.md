@@ -16,6 +16,7 @@
 - **出去玩**：108 景、18 册，选目的地、行李和时长；可选亲笔信走普通聊天邀请，回程寄明信片（没有可用回复时寄本地「岸 · 风景短笺」）。
 - **小屋与低画质注入**：反代 World 的 `/w/*` 页面与接口；对 World 小屋注入低画质补丁以省手机内存，升级 World 后失效会在 `/diag` 报告中体现。
 - **多世界**：`worldIds` 里列出的世界能在顶栏切换；聊天缓存、发件箱、照片、手账等按 `worldId` 隔离；人设名随当前世界快照更新。
+- **岸桥配对（可选，需要 EasyTier 运行时）**：插件自己托管电脑端 EasyTier 核心，`/an/<secret>/pair` 提供配对二维码页；手机页面设置→连接里也有入口。没放运行时文件时不启动、不监听 18890、不写配置。
 - **可选小人**：使用 `dsh-pet` 的逐帧透明 WebP；帧文件约 26 MB、授权有限制，不随仓库分发，可用 `tools/pet/` 自行导出。没有帧时用原装头像和轻动效。
 
 ## 依赖
@@ -30,15 +31,16 @@
 - Node.js ≥ 22.16.0。
 - 可选 `sharp`：手机发图缩略图；没装时退回原图。
 - 可选 `cloudflared`：只有配置 `tunnel: cloudflare` 才用到，默认关闭。
+- 可选 **EasyTier v2.7.2**（LGPL-3.0）：在 `$DSH_HOME/an-shore-host/easytier/` 下放 `easytier-core`、`easytier-cli`（Windows 带 `.exe`；也可用 `AN_SHORE_RUNTIME` 指定目录）后才启用岸桥；不随 npm 包分发。
 
 ## 安装
 
-从 npm 安装或打包（当前 `0.11.4`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
+从 npm 安装或打包（当前 `0.11.5`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
 
 ```sh
-npm install dsh-an-shore@0.11.4
+npm install dsh-an-shore@0.11.5
 # 或者只取安装包
-npm pack dsh-an-shore@0.11.4
+npm pack dsh-an-shore@0.11.5
 ```
 
 也可以从源码打包：
@@ -47,7 +49,7 @@ npm pack dsh-an-shore@0.11.4
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
 cd dsh-an-shore
 npm pack
-# 得到 dsh-an-shore-0.11.4.tgz
+# 得到 dsh-an-shore-0.11.5.tgz
 ```
 
 把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：
@@ -79,6 +81,7 @@ npm pack
     tunnel: ''                   # 默认关闭；只用可信局域网时留空
     cloudflaredPath: ''          # 可选，cloudflared 可执行文件路径
     publicBase: ''               # 挂在反向代理/第三入口后面时的对外根地址；留空按请求头推断
+    shoreHost: true              # 在本插件进程里托管岸桥（EasyTier 核心 + 配对二维码）；没放核心文件时自动不启用
 ```
 
 `port` 为有效端口且 `secret` 合法才启动监听；默认 `port: 0` 不开。修改 `index.js` 或配置后需**完整重启 DSH**（代理和插件都在 DSH 启动时组装，只改文件不重启看到的是 404 或旧地址），再刷新手机页（改变了 `index.js` 引用的页面文件时，页面按 mtime 重新读取；但浏览器可能缓存在 WebView 里，重开页面更稳妥）。
@@ -114,6 +117,10 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 | POST | `/tunnel` | 重启隧道 |
 | GET | `/diag` | 诊断（含桥接、隧道、低画质补丁状态；勿公开） |
 | GET/POST | `/w/<rest>` | 按白名单反代 dsh-world 页面/接口到手机 |
+| GET | `/pair` | 电脑端配对二维码页：二维码、状态、重连核心、重新生成配对码、复制配对码 |
+| GET | `/link/status` | 岸桥连接状态（只读、不含口令；未装运行时返回 `available:false`） |
+| GET | `/link/pairing` | 配对 payload + GIF 二维码 data URL（含口令，走 `/an/<secret>/` 口令路径） |
+| POST | `/link/reconnect` `/link/regenerate` `/link/peers` | 岸桥写操作，需 `content-type: application/json` 与 `x-dsh-world: 1` |
 
 运行时设置保存在 `$DSH_HOME/an-shore-settings.json`；收到的照片、文件在 `$DSH_HOME/an-shore-photos/`、`$DSH_HOME/an-shore-files/`。更多路径见源码。
 
@@ -127,6 +134,7 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 - 页面和 picture/文件接口随 World 版本而变；本仓库不替 World 做权限判断，所有 World 侧授权仍由 dsh-world 控制。
 - 手机拿到的 `/w/console/snapshot` 会先移除 World 快照里的 `cfc` 私有状态；独立安装和内置管理入口使用同一规则，页面本身也不读取该字段。
 - 未进行完整安全审计，也未在真机、真实模型或真实公网环境验收；见「验证范围」。
+- 岸桥的状态口 `:18890` 只提供只读的 `GET /status`（不含口令，供手机页面做连接体检），**没有能重启核心的写接口**；重连/重新生成/改共享节点只在 `/an/<secret>/link/*` 下，并校验 `x-dsh-world: 1` 与 `application/json`。运行时配置在 `$DSH_HOME/an-shore-host/config.json`。
 
 ## 资源与许可
 

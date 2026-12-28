@@ -956,6 +956,9 @@ html[data-manage-world="false"] [data-management] { display: none !important; }
         <button id="b-copy-lan">复制本机地址</button>
         <button id="b-copy-pub">复制跨网地址</button>
       </div>
+      <div class="rowbtn">
+        <button id="b-pair-pc">配对二维码（电脑端连接）</button>
+      </div>
       <div class="rowbtn" data-management>
         <button id="b-toggle">开/关跨网</button>
         <button id="b-restart">重连隧道</button>
@@ -3088,6 +3091,7 @@ html[data-manage-world="false"] [data-management] { display: none !important; }
   }
   document.getElementById('b-copy-lan').addEventListener('click', function () { copy(data && data.urls && data.urls[0]); });
   document.getElementById('b-copy-pub').addEventListener('click', function () { copy(data && data.publicUrl); });
+  document.getElementById('b-pair-pc').addEventListener('click', function () { location.href = 'pair'; });
   document.getElementById('b-restart').addEventListener('click', function () {
     toast('正在重连…');
     fetch('tunnel', { method: 'POST' }).then(refresh).then(function () { setTimeout(refresh, 6000); });

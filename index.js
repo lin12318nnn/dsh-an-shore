@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
 
 import { createWorldProbe, validWorldId } from './web/world.js'
+import { createPhoneLinkHost } from './phoneLink.js'
 
 export const name = 'dsh-an-shore'
 export const inject = ['agents', 'sessions']
@@ -74,6 +75,7 @@ export const Config = Schema
       publicBase: Schema.string()
         .default('')
         .description('对外访问的根地址（挂在反向代理/第三入口后面时手动指定，如 http://10.166.166.1:3081 或 https://example.com/prefix）。留空则按请求头 X-Forwarded-Host / Host 推断。'),
+      shoreHost: Schema.boolean().default(true).description('在本插件进程里托管岸桥（EasyTier 核心 + 配对二维码页 /an/<secret>/pair）。没放核心文件时自动不启用、不监听端口。'),
     })
   : undefined
 
@@ -89,6 +91,7 @@ const DEFAULTS = {
   tunnel: '',
   cloudflaredPath: '',
   publicBase: '',
+  shoreHost: true,
 }
 
 const RESULT_KEEP_MS = 30 * 60_000
@@ -246,6 +249,36 @@ function setup(ctx, config = {}, managed) {
       return '/* web/room-lite.js 读不出来，本次按原画质跑 */'
     }
   }
+  function pairPage() {
+    try {
+      return readFileSync(join(pluginDir, 'web', 'pair.html'), 'utf8')
+    } catch {
+      return '<!doctype html><meta charset="utf-8"><p>配对页面读不出来：web/pair.html</p>'
+    }
+  }
+  /**
+   * 岸桥宿主：整个插件进程只建一份（不按世界分建），底层共用 $DSH_HOME/an-shore-host/ 与固定端口。
+   * 没放 EasyTier 核心文件时不 boot、不写配置、不监听；所有接口前的 available 判断也基于此。
+   */
+  let shoreHost = null
+  if (opts.shoreHost !== false) {
+    try {
+      shoreHost = createPhoneLinkHost({
+        dshHome: world.dshHome,
+        shorePath: `/an/${opts.secret}`,
+        shorePort: opts.port,
+        log: (line) => rawLog.info('[岸桥] ' + line),
+      })
+      if (shoreHost.available()) shoreHost.boot()
+    } catch (error) {
+      rawLog.warn('[dsh-an-shore] 岸桥宿主没起来：' + (error?.message ?? error))
+      shoreHost = null
+    }
+  }
+  if (typeof ctx.effect === 'function') {
+    ctx.effect(() => () => { void shoreHost?.dispose?.() }, 'dsh-an-shore 岸桥宿主')
+  }
+
   const base = `/an/${opts.secret}`
   const storageScope = createHash('sha256').update(base).digest('hex').slice(0, 24)
   const busyAfterMs = Math.max(1, opts.busyAfterSec) * 1000
@@ -1378,6 +1411,52 @@ const AUDIO_TYPE = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg:
       const door = world.bridge(worldId())
       const origin = requestOrigin(req)
       return send(res, 200, { ok: true, name: door?.name ?? null, port: portOfOrigin(origin), origin })
+    }
+    // ---- 岸桥（EasyTier 核心托管）：电脑上打开 /an/<secret>/pair 看配对二维码；手机页面走 /link/status 做连接体检 ----
+    if (path === `${base}/pair` && req.method === 'GET') {
+      return send(res, 200, pairPage(), 'text/html; charset=utf-8')
+    }
+    if (path === `${base}/link/status` && req.method === 'GET') {
+      if (!shoreHost || !shoreHost.available()) {
+        return send(res, 200, { ok: true, available: false, core: false, connected: false, p2p: false, status: '未找到连接核心', time: '' })
+      }
+      void shoreHost.status().then((s) => send(res, 200, s))
+        .catch((error) => send(res, 500, { ok: false, error: error?.message ?? String(error) }))
+      return
+    }
+    if (path === `${base}/link/pairing` && req.method === 'GET') {
+      if (!shoreHost || !shoreHost.available()) {
+        return send(res, 200, { ok: false, available: false, error: '还没装连接核心：把 easytier-core 与 easytier-cli 放到 $DSH_HOME/an-shore-host/easytier/ 后重启 DSH' })
+      }
+      void shoreHost.pairing().then((j) => send(res, 200, j))
+        .catch((error) => send(res, 500, { ok: false, error: error?.message ?? String(error) }))
+      return
+    }
+    if (path === `${base}/link/reconnect` || path === `${base}/link/regenerate` || path === `${base}/link/peers`) {
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method not allowed' })
+      if (req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, { ok: false, error: 'forbidden' })
+      if (!String(req.headers['content-type'] || '').toLowerCase().startsWith('application/json')) {
+        return send(res, 415, { ok: false, error: 'content-type 必须是 application/json' })
+      }
+      if (req.headers['x-dsh-world'] !== '1') {
+        return send(res, 403, { ok: false, error: '缺少写请求头 x-dsh-world: 1' })
+      }
+      if (!shoreHost || !shoreHost.available()) {
+        return send(res, 503, { ok: false, available: false, error: '未找到连接核心：把 easytier-core 与 easytier-cli 放到 $DSH_HOME/an-shore-host/easytier/ 后重启 DSH' })
+      }
+      const action = path.slice(base.length)
+      void (async () => {
+        try {
+          if (action === '/link/reconnect') return send(res, 200, await shoreHost.reconnect())
+          if (action === '/link/regenerate') return send(res, 200, await shoreHost.regenerate())
+          const raw = await readBody(req, 32768)
+          const body = raw ? JSON.parse(raw) : {}
+          return send(res, 200, await shoreHost.setPeers(body && body.peers))
+        } catch (error) {
+          return send(res, 400, { ok: false, error: error?.message ?? String(error) })
+        }
+      })()
+      return
     }
     /**
      * 可选的世界列表。默认世界永远在里面，worldIds 只用来补「还能切到哪」。
