@@ -25,7 +25,7 @@ const versionOf = name => require(`${name}/package.json`).version;
 const hostVersion = versionOf('@deepseek-ai/dsh-host-webserver');
 const connectionVersion = versionOf('@deepseek-ai/dsh-client-connection');
 const cordisVersion = versionOf('@deepseek-ai/cordis');
-const MATRIX_VERSIONS = ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'];
+const MATRIX_VERSIONS = ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.4.0-rc.1'];
 if (!MATRIX_VERSIONS.includes(hostVersion)) throw new Error(`unexpected host version ${hostVersion}`);
 if (connectionVersion !== hostVersion) throw new Error(`connection ${connectionVersion} != host ${hostVersion}`);
 

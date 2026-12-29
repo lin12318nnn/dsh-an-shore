@@ -21,10 +21,11 @@
 
 ## 依赖
 
-- **DSH 全版本兼容**：支持 **0.2.1-rc.2+、0.2.2-rc.1+、0.3.0-rc.1+**（`package.json` 的 `engines.dsh` 与 `dsh-world` 同一范围；含 `@deepseek-ai/cordis` ^4.0.4），并逐个在真实宿主包上验证了 **13 个版本**：
+- **DSH 全版本兼容**：支持 **0.2.1-rc.2+、0.2.2-rc.1+、0.3.0-rc.1+、0.4.0-rc.1+**（`package.json` 的 `engines.dsh`；含 `@deepseek-ai/cordis` ^4.0.4），并逐个在真实宿主包上验证了 **14 个版本**：
   - `0.2.1-rc.2 / rc.3 / rc.4 / rc.5`（Cordis 4.0.5）
   - `0.2.2-rc.1 / rc.2 / rc.3 / rc.4 / rc.5`（Cordis 4.1.0）
-  - `0.3.0-rc.1 / rc.2`（Cordis 4.2.0）、`rc.3 / rc.4`（Cordis 4.2.1）
+- `0.3.0-rc.1 / rc.2`（Cordis 4.2.0）、`rc.3 / rc.4`（Cordis 4.2.1）
+- `0.4.0-rc.1`（Cordis 4.3.0）
   - 更早的 DSH（早于 `0.2.1-rc.2`）不在 `dsh-world` 支持范围，本插件也不承诺支持。
 - 同一进程里的 **dsh-world 0.9.2**（含 `dsh-world-core@0.9.2`；也兼容 0.9.x / 0.8.11 系列，手机状态/控制等能力取决于所用 World 版本与开关）。World 配置里需要开启本地桥：`bridge: true`。
 - **宿主鉴权按 DSH 版本自动切换**：DSH `0.3.0-rc.1` 起，宿主默认 `required`，插件会在 `connection.authentication` 可用时自动注册一个只认内存随机秘密的内部 provider，并创建一个归属本插件作用域的 Peer，只给插件发往 dsh-world 的上游请求附带对应请求头。不需要把 DSH 改成 `anonymous`，也不会读取桌面浏览器 Cookie/令牌；`/diag` 里的 `hostAuth` 为 `peer`。`0.2.1` / `0.2.2` 没有 `connection.authentication`，保持原来的直连方式（`/diag` 为 `direct`）。详见 [兼容性 issue #1](https://github.com/lin12318nnn/dsh-an-shore/issues/1)。
@@ -35,12 +36,12 @@
 
 ## 安装
 
-从 npm 安装或打包（当前 `0.11.5`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
+从 npm 安装或打包（当前 `0.11.6`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
 
 ```sh
-npm install dsh-an-shore@0.11.5
+npm install dsh-an-shore@0.11.6
 # 或者只取安装包
-npm pack dsh-an-shore@0.11.5
+npm pack dsh-an-shore@0.11.6
 ```
 
 也可以从源码打包：
@@ -49,7 +50,7 @@ npm pack dsh-an-shore@0.11.5
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
 cd dsh-an-shore
 npm pack
-# 得到 dsh-an-shore-0.11.5.tgz
+# 得到 dsh-an-shore-0.11.6.tgz
 ```
 
 把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：
@@ -157,14 +158,14 @@ http://<电脑局域网 IP>:8899/an/<secret>/chat
 
 ```sh
 npm test                   # 假宿主 / 本机 HTTP / 页面 JS 回归（33 项）
-npm run test:dsh-matrix    # 真实 DSH 0.3.0-rc.1..rc.4 宿主矩阵（10 项 × 4 版本）
+npm run test:dsh-matrix    # 真实 DSH 0.3.0-rc.1..rc.4 + 0.4.0-rc.1 宿主矩阵（10 项 × 5 版本）
 ```
 
 `npm test` 使用本机 HTTP、假宿主和页面内的纯 JS/Vm，覆盖：口令/监听配置、家会话路由、多世界隔离、草稿/发件箱恢复、手账与分享、出游、状态条、思考卡与回复归属、低画质注入校验，以及 `engines.dsh` / 兼容版本表的完整性。反代/第三入口的自报地址（`X-Forwarded-*`、`Host`、`publicBase`、非法 `publicBase` 回落）由 `tests/an-public-origin.test.js` 的 4 项覆盖。当前 37 项通过（含 `an-public-origin.test.js` 的 4 项）。
 
 ### 真实 DSH 宿主矩阵（`npm run test:dsh-matrix`）
 
-`tests/dsh-host-matrix.mjs` 会对 `0.3.0-rc.1`、`rc.2`（Cordis `4.2.0`）和 `rc.3`、`rc.4`（Cordis `4.2.1`）逐个安装该版本真实的 `@deepseek-ai/dsh-host-webserver`、`@deepseek-ai/dsh-client-connection`、`@deepseek-ai/dsh-scope` 与匹配的 `@deepseek-ai/cordis`，再把当前工作树 `npm pack` 后的 `dsh-an-shore` 安装包装进版本目录运行 `tests/dsh-host-matrix-runner.mjs`。缓存默认在 `.matrix/`（已 gitignore，可用 `DSH_MATRIX_DIR` 改位置），也可用 `DSH_MATRIX_ONLY=0.3.0-rc.4` 只跑一版。矩阵默认在缓存根目录安装可选依赖 `sharp`，因此 `/thumb` 也真实执行，不会跳过。
+`tests/dsh-host-matrix.mjs` 会对 `0.3.0-rc.1`、`rc.2`（Cordis `4.2.0`）、`rc.3`、`rc.4`（Cordis `4.2.1`）与 `0.4.0-rc.1`（Cordis `4.3.0`）逐个安装该版本真实的 `@deepseek-ai/dsh-host-webserver`、`@deepseek-ai/dsh-client-connection`、`@deepseek-ai/dsh-scope` 与匹配的 `@deepseek-ai/cordis`，再把当前工作树 `npm pack` 后的 `dsh-an-shore` 安装包装进版本目录运行 `tests/dsh-host-matrix-runner.mjs`。缓存默认在 `.matrix/`（已 gitignore，可用 `DSH_MATRIX_DIR` 改位置），也可用 `DSH_MATRIX_ONLY=0.4.0-rc.1` 只跑一版。矩阵默认在缓存根目录安装可选依赖 `sharp`，因此 `/thumb` 也真实执行，不会跳过。
 
 模拟 World 通过**一个挂载在 `/dsh-world/worlds/default` 的 required-auth 前缀路由**（`auth: 'required'`）响应所有上游请求，包括 `/bridge/say`（比真实 World 的 anonymous bridge 更严格）。未认证和伪造 `x-dsh-an-shore-host-peer` 的直连请求对四个基础端点都返回 401，且不会进入路由处理器。插件启动后只调用一次真实的 `connection.createPeer({ principal: { kind: 'owner' }, interactions: 'none' })`；矩阵通过原型观察点捕获该 Peer，并逐个上游请求断言路由处理器收到的就是同一个对象。每个上游请求还必须带插件自己的 `x-dsh-an-shore-host-peer`，且不能等于手机伪造值；手机发来的 `x-dsh-world-token`、`x-phone-only`、`cookie`、`authorization` 也不得出现在上游（`hand` 的 `x-dsh-world-token` 必须来自 `bridge.json`，不是手机头）。
 
@@ -183,7 +184,7 @@ npm run test:dsh-matrix    # 真实 DSH 0.3.0-rc.1..rc.4 宿主矩阵（10 项 �
 
 本机实跑结果：**4/4 版本通过，每版 10 项检查，`thumb=covered`**。`npm test` 的假宿主回归仍保留原有 peer 鉴权、快照 `cfc` 移除、注销时撤回 provider 与释放 Peer 等断言，不重复替代真实宿主矩阵。
 
-**其他版本兼容**：0.2.1-rc.2..rc.5、0.2.2-rc.1..rc.5、0.3.0-rc.1..rc.4 共 13 个在支持范围内的版本曾在 0.11.3 发布前逐个用真实宿主包验证基础快照/递话；其中 0.2.1 / 0.2.2 无 `connection.authentication`，走 `hostAuth=direct`；0.3.0 rc.1..rc.4 走 `hostAuth=peer`。另在 DSH `0.3.0-rc.4` 上接真实 `dsh-world-core@0.9.2` 的 `consoleRoute` 验证过直连 401、经岸代理 200。
+**其他版本兼容**：0.2.1-rc.2..rc.5、0.2.2-rc.1..rc.5、0.3.0-rc.1..rc.4 共 13 个在支持范围内的版本曾在 0.11.3 发布前逐个用真实宿主包验证基础快照/递话；其中 0.2.1 / 0.2.2 无 `connection.authentication`，走 `hostAuth=direct`；0.3.0 rc.1..rc.4 走 `hostAuth=peer`。`0.4.0-rc.1` 已用真实宿主包跑完整 10 项矩阵（Cordis 4.3.0，10/10 通过，`thumb=covered`）。另在 DSH `0.3.0-rc.4` 上接真实 `dsh-world-core@0.9.2` 的 `consoleRoute` 验证过直连 401、经岸代理 200。
 
 未验证：真实 Android WebView、完整 DSH 桌面应用里的升级/安装流程、真实模型费用/时延、公网隧道、真机通知系统与多浏览器存储配额差异。宿主矩阵的 World 是本地假路由，但宿主 HTTP 服务、连接鉴权、Cordis 服务与插件安装包均为真实版本。
 

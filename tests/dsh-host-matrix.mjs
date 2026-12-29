@@ -32,6 +32,7 @@ const MATRIX = [
   { version: '0.3.0-rc.2', cordis: '4.2.0' },
   { version: '0.3.0-rc.3', cordis: '4.2.1' },
   { version: '0.3.0-rc.4', cordis: '4.2.1' },
+  { version: '0.4.0-rc.1', cordis: '4.3.0' },
 ];
 const selected = process.env.DSH_MATRIX_ONLY
   ? MATRIX.filter(item => process.env.DSH_MATRIX_ONLY.split(',').map(s => s.trim()).includes(item.version))

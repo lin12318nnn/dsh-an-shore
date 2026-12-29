@@ -12,13 +12,13 @@ test('package declares the full supported DSH release matrix and bundle entry', 
   assert.equal(pkg.engines.node, '>=22.16.0')
   assert.equal(
     pkg.engines.dsh,
-    '>=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0',
+    '>=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.1 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0',
   )
   const releases = pkg.dsh?.compatibility?.dshReleases ?? {}
   const expected = [
     '0.2.1-rc.2', '0.2.1-rc.3', '0.2.1-rc.4', '0.2.1-rc.5',
     '0.2.2-rc.1', '0.2.2-rc.2', '0.2.2-rc.3', '0.2.2-rc.4', '0.2.2-rc.5',
-    '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4',
+    '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4', '0.4.0-rc.1',
   ]
   assert.deepEqual(new Set(Object.keys(releases)), new Set(expected))
   assert.ok(Object.values(releases).every(status => status === 'compatible'))
