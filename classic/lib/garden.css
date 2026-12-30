@@ -1,0 +1,43 @@
+.town-link{position:absolute;top:9px;right:112px;padding:6px 12px;min-height:34px;z-index:4;background:#fcf4dd;color:#185450;border-radius:24px;border:1px solid #fff9;font-weight:600;font-size:13px;box-shadow:0 2px 12px #1234}
+.town,.town *{box-sizing:border-box}
+.town{position:fixed;inset:0;z-index:2147483000;background:#082933ad;backdrop-filter:blur(12px);display:grid;place-items:center;color:#143a42;line-height:1.6;font-size:15px;letter-spacing:.2px;overflow:hidden;text-align:left}
+.town-shell{display:flex;flex-direction:column;width:min(100%,630px);height:min(100%,960px);min-height:0;background:#f8f6ee;overflow:hidden;border-radius:22px}
+.town button,.town a,.town input,.town select,.town textarea{border:0;border-radius:13px;background:#e3eee9;color:#205b57;font:inherit;letter-spacing:0;font-size:14px;font-weight:600;line-height:1.45;min-height:40px;padding:9px 13px;cursor:pointer;white-space:normal}
+.town button:active{transform:scale(.98)}
+.town .t-main{background:#176660;color:white}
+.town .t-bar{display:flex;justify-content:space-between;align-items:center;flex-shrink:0;padding:calc(env(safe-area-inset-top) + 8px) 13px 8px;letter-spacing:2px;background:#f8f6ee}
+.t-bar button{background:none;font-weight:500;color:#336b6b;min-width:70px}
+.town .t-view{display:block;position:relative;flex:1;min-height:0;width:100%;overflow:auto;padding:0 16px calc(26px + env(safe-area-inset-bottom));overscroll-behavior:contain;scrollbar-width:thin}
+.town .t-status:not(:empty){padding:10px 20px;color:#964822;font-size:14px;line-height:1.6;background:#fff0d9}
+.town .t-scene{position:relative;isolation:isolate;height:clamp(236px,36vh,355px);border-radius:22px;overflow:hidden;color:white;background:#155669}
+.town img{display:block;border-radius:14px;width:100%;max-height:480px;object-fit:cover}
+.town .t-scene img,.t-grid button img{position:absolute;inset:0;z-index:-2;height:100%}
+.t-scene:before,.t-grid button:before{content:'';position:absolute;inset:0;background:linear-gradient(#0629459e,transparent 48%,#06354545);z-index:-1}
+.town .t-caption{padding:19px;pointer-events:none;text-shadow:0 2px 8px #113a49}
+.t-caption small{font:600 11px/1.5 system-ui;letter-spacing:2px}
+.town h2{font:600 30px/1.5 "Songti SC",serif;letter-spacing:5px;margin:2px 0;color:inherit}
+.town h3{font-size:17px;color:inherit;letter-spacing:1px;margin:16px 0 7px}
+.town p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.84;color:inherit;margin:9px 0}
+.town .pin{position:absolute;min-height:33px;background:#fffff3ee;border-radius:24px;box-shadow:0 2px 12px #19363748;padding:6px 14px;font-size:13px}
+.pin0{left:9%;top:49%}.pin1{right:9%;top:26%}.pin2{right:15%;top:65%}.pin3{left:25%;bottom:9%}
+.town .t-card{margin:12px 0;background:#fffef9;padding:16px;border:1px solid #e8e5d9;border-radius:18px;overflow-wrap:anywhere}
+.t-card img{margin:9px 0}.t-card summary{cursor:pointer}
+.town .t-note{display:block;font:500 13px/1.6 system-ui;color:#54716e;white-space:normal}
+.town .t-now{margin-top:-16px;position:relative;width:94%;margin-inline:auto;box-shadow:0 6px 18px #2841370c;padding:13px 16px}
+.t-now p{margin:5px 0 0;font-size:14px}
+.town .t-row{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:12px 0}
+.t-row button{flex:auto}
+.town .t-grid{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.town .t-grid button{position:relative;isolation:isolate;display:flex;align-items:start;flex-direction:column;justify-content:end;min-height:124px;padding:14px;overflow:hidden;text-align:left;color:white;text-shadow:0 1px 3px #19313888;font-size:17px;background:#245a62}
+.t-grid button:before{background:linear-gradient(transparent 8%,#071b2411 24%,#042c3aec)}
+.town .t-grid small,.town .t-bill small{color:#f7f2da;font-size:12px;margin-top:3px}
+.town .t-bill{background:#144f59;color:#fff}.t-bill h3{font-size:27px}
+.town input,.town textarea,.town select{width:100%;min-width:0;margin:6px 0;background:#fff;color:#153b40;font-size:16px;cursor:text;font-weight:400;border:1px solid #d6e4da}
+.town textarea{resize:vertical;min-height:96px}
+.t-row input{flex:1;width:0;padding:9px}
+.t-orbit{position:relative}.t-stars{border:0;width:100%;height:56vh;border-radius:14px;background:#06101e}
+.town .t-orbit button{position:absolute;top:12px;right:12px;background:#eaf7f4e6;padding:6px;font-size:12px;min-height:30px}
+.t-orbit.expanded{position:fixed;inset:0;z-index:6;background:#06101e}.expanded .t-stars{height:100%}
+@media(max-width:640px){.town-shell{border-radius:0}.town-link{top:6px;right:100px;min-height:30px;font-size:12px;padding:5px 10px}}
+@media(prefers-reduced-motion:no-preference){.town-shell{animation:t-open .28s ease-out both}@keyframes t-open{from{opacity:.2;translate:0 14px}to{opacity:1;translate:0 0}}}
+

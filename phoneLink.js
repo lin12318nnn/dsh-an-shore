@@ -115,8 +115,9 @@ export function createPhoneLinkHost(options = {}) {
   };
 
   function runtimeDir() {
+    // 显式指定运行时目录时就用它，不再回退到内置/用户目录（测试与自定义部署都靠这个语义）
+    if (options.runtimeDir) return options.runtimeDir;
     const list = [];
-    if (options.runtimeDir) list.push(options.runtimeDir);
     if (process.env.AN_SHORE_RUNTIME) list.push(process.env.AN_SHORE_RUNTIME);
     list.push(join(root, 'easytier'));
     list.push(join(pluginDir, 'assets', 'shore', 'easytier'));

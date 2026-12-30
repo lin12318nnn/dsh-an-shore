@@ -17,6 +17,7 @@
 - **小屋与低画质注入**：反代 World 的 `/w/*` 页面与接口；对 World 小屋注入低画质补丁以省手机内存，升级 World 后失效会在 `/diag` 报告中体现。
 - **多世界**：`worldIds` 里列出的世界能在顶栏切换；聊天缓存、发件箱、照片、手账等按 `worldId` 隔离；人设名随当前世界快照更新。
 - **岸桥配对（可选，需要 EasyTier 运行时）**：插件自己托管电脑端 EasyTier 核心，`/an/<secret>/pair` 提供配对二维码页；手机页面设置→连接里也有入口。没放运行时文件时不启动、不监听 18890、不写配置。
+- **两种界面**：默认是当前界面（衣橱 / 手账 / 潮汐 / 108 景等）；设置 `classicUI: true` 使用经典界面（附件、连发合并、设置里检查更新、花园、旧版手账 / 出游等；对应之前桌面 fork 版的页面）。
 - **可选小人**：使用 `dsh-pet` 的逐帧透明 WebP；帧文件约 26 MB、授权有限制，不随仓库分发，可用 `tools/pet/` 自行导出。没有帧时用原装头像和轻动效。
 
 ## 依赖
@@ -32,16 +33,16 @@
 - Node.js ≥ 22.16.0。
 - 可选 `sharp`：手机发图缩略图；没装时退回原图。
 - 可选 `cloudflared`：只有配置 `tunnel: cloudflare` 才用到，默认关闭。
-- 可选 **EasyTier v2.7.2**（LGPL-3.0）：在 `$DSH_HOME/an-shore-host/easytier/` 下放 `easytier-core`、`easytier-cli`（Windows 带 `.exe`；也可用 `AN_SHORE_RUNTIME` 指定目录）后才启用岸桥；不随 npm 包分发。
+- 可选 **EasyTier v2.7.2**（LGPL-3.0）：**Windows x64 运行时已内置在 npm 包的 `assets/shore/easytier/`，装好即用、不用另下**；其他平台可把 `easytier-core`、`easytier-cli` 放到 `$DSH_HOME/an-shore-host/easytier/`（或用 `AN_SHORE_RUNTIME` 指定目录）。
 
 ## 安装
 
-从 npm 安装或打包（当前 `0.11.6`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
+从 npm 安装或打包（当前 `0.12.0`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
 
 ```sh
-npm install dsh-an-shore@0.11.6
+npm install dsh-an-shore@0.12.0
 # 或者只取安装包
-npm pack dsh-an-shore@0.11.6
+npm pack dsh-an-shore@0.12.0
 ```
 
 也可以从源码打包：
@@ -50,7 +51,7 @@ npm pack dsh-an-shore@0.11.6
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
 cd dsh-an-shore
 npm pack
-# 得到 dsh-an-shore-0.11.6.tgz
+# 得到 dsh-an-shore-0.12.0.tgz
 ```
 
 把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：
@@ -62,6 +63,8 @@ npm pack
 ```
 
 同一个 profile 只装一份 `dsh-an-shore`；不要和 World 里旧的内置/独立岸插件同时启用。
+
+**安装后三步**：① 配置里填 `port`（如 `8899`）和 `secret`（至少 16 位随机口令），`host: 0.0.0.0`；② 完全重启 DSH；③ 电脑浏览器打开 `http://<电脑IP>:8899/an/<secret>/pair` 出配对二维码，手机「岸·潮生」扫码即可。**Windows x64 不用另外下载 EasyTier**（npm 包里已带）；手机端 APK 见 GitHub Release 附件。
 
 ## 配置
 
@@ -83,6 +86,10 @@ npm pack
     cloudflaredPath: ''          # 可选，cloudflared 可执行文件路径
     publicBase: ''               # 挂在反向代理/第三入口后面时的对外根地址；留空按请求头推断
     shoreHost: true              # 在本插件进程里托管岸桥（EasyTier 核心 + 配对二维码）；没放核心文件时自动不启用
+    classicUI: false             # true = 经典界面（附件 / 连发合并 / 检查更新 / 花园 / 旧版手账等）
+    pageTitle: '岸'              # 经典界面页头名字
+    shoreLibrary: false          # 经典界面：允许已授权 World 分享生活资料/记忆/用量/模型管理
+    shoreControl: false          # 经典界面：允许本进程明确启用的 World 手机管理（需口令）
 ```
 
 `port` 为有效端口且 `secret` 合法才启动监听；默认 `port: 0` 不开。修改 `index.js` 或配置后需**完整重启 DSH**（代理和插件都在 DSH 启动时组装，只改文件不重启看到的是 404 或旧地址），再刷新手机页（改变了 `index.js` 引用的页面文件时，页面按 mtime 重新读取；但浏览器可能缓存在 WebView 里，重开页面更稳妥）。

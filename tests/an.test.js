@@ -82,7 +82,7 @@ test('an serves the phone page behind its secret and only streams configured hom
     effect: start => effects.push(start()),
     on: (name, handler) => handlers.set(name, handler),
     logger: { info() {}, warn() {}, error(message) { assert.fail(message); } },
-  }, { host: '127.0.0.1', port: 8899, secret, worldIds: ['other'] });
+  }, { host: '127.0.0.1', port: 8899, secret, worldIds: ['other'], shoreHost: false });
   t.after(async () => {
     const closed = once(server, 'close');
     for (const dispose of effects.reverse()) dispose();

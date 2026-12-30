@@ -24,5 +24,5 @@ test('package declares the full supported DSH release matrix and bundle entry', 
   assert.ok(Object.values(releases).every(status => status === 'compatible'))
   assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
   assert.match(readFileSync(join(root, 'cordis.patch.yml'), 'utf8'), /id:\s*dsh-an-shore[\s\S]*?name:\s*dsh-an-shore/)
-  for (const file of ['index.js', 'web', 'cordis.patch.yml', 'README.md', 'LICENSE']) assert.ok(pkg.files.includes(file))
+  for (const file of ['index.js', 'phoneLink.js', 'web', 'classic', 'assets', 'cordis.patch.yml', 'README.md', 'LICENSE']) assert.ok(pkg.files.includes(file))
 })

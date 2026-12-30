@@ -106,7 +106,7 @@ test('an authenticates its own upstream requests with a plugin-scoped host Peer'
     return listen.call(this, 0, host, onListening);
   });
   const secret = 'fixture-an-secret';
-  apply(ctx, { host: '127.0.0.1', port: 8899, secret });
+  apply(ctx, { host: '127.0.0.1', port: 8899, secret, shoreHost: false });
   await once(server, 'listening');
   t.after(async () => {
     if (server.listening) {

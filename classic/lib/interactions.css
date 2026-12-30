@@ -1,0 +1,24 @@
+/* 长按消息后的引用与复制面板 */
+.message-actions {
+  position: fixed; inset: 0; z-index: 90; display: flex; align-items: flex-end;
+  justify-content: center; padding: 12px; padding-bottom: calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(15, 19, 22, .42); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+.message-actions-card {
+  width: min(100%, 460px); max-height: min(65vh, 520px); overflow: auto;
+  border: 1px solid var(--line); border-radius: 22px; background: var(--panel); color: var(--text);
+  padding: 14px; box-shadow: 0 16px 52px rgba(10, 18, 22, .24);
+}
+.message-actions-preview {
+  max-height: 24vh; overflow: auto; margin: 0 3px 12px; padding: 10px 12px;
+  border-radius: 13px; background: var(--soft); color: var(--dim); font-size: 13px;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.message-actions-buttons { display: flex; gap: 8px; }
+.message-action {
+  flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: 14px;
+  background: var(--panel); color: var(--text); font: inherit; font-size: 13px;
+}
+.message-action.primary { background: var(--mine); color: #fffaf7; border-color: transparent; }
+.message-action:focus-visible { outline: 3px solid rgba(47, 129, 164, .4); outline-offset: 2px; }
+@media (min-width: 620px) { .message-actions { align-items: center; } }

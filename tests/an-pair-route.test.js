@@ -29,7 +29,7 @@ test('pairing page works and write routes are guarded when no EasyTier runtime i
     effect: start => effects.push(start()),
     on: () => {},
     logger: { info() {}, warn() {}, error(message) { assert.fail(message); } },
-  }, { host: '127.0.0.1', port: 8899, secret });
+  }, { host: '127.0.0.1', port: 8899, secret, shoreHost: false });
   t.after(async () => {
     const closed = server.listening ? once(server, 'close') : Promise.resolve();
     for (const dispose of effects.reverse()) dispose();

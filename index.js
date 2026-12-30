@@ -26,6 +26,7 @@ import { createRequire } from 'node:module'
 
 import { createWorldProbe, validWorldId } from './web/world.js'
 import { createPhoneLinkHost } from './phoneLink.js'
+import * as classicShore from './classic/index.js'
 
 export const name = 'dsh-an-shore'
 export const inject = ['agents', 'sessions']
@@ -76,6 +77,10 @@ export const Config = Schema
         .default('')
         .description('对外访问的根地址（挂在反向代理/第三入口后面时手动指定，如 http://10.166.166.1:3081 或 https://example.com/prefix）。留空则按请求头 X-Forwarded-Host / Host 推断。'),
       shoreHost: Schema.boolean().default(true).description('在本插件进程里托管岸桥（EasyTier 核心 + 配对二维码页 /an/<secret>/pair）。没放核心文件时自动不启用、不监听端口。'),
+      classicUI: Schema.boolean().default(false).description('使用岸的经典界面（fork 版页面：附件、连发合并、设置里检查更新、花园、手账等）；默认 false 使用当前界面。'),
+      pageTitle: Schema.string().default('岸').description('经典界面的页头名字（仅 classicUI=true 时使用）。'),
+      shoreLibrary: Schema.boolean().default(false).description('经典界面：允许已授权 World 分享生活资料、记忆、家会话用量和模型管理。'),
+      shoreControl: Schema.boolean().default(false).description('经典界面：允许本进程明确启用的 World 手机管理（需要口令）。'),
     })
   : undefined
 
@@ -92,6 +97,10 @@ const DEFAULTS = {
   cloudflaredPath: '',
   publicBase: '',
   shoreHost: true,
+  classicUI: false,
+  pageTitle: '岸',
+  shoreLibrary: false,
+  shoreControl: false,
 }
 
 const RESULT_KEEP_MS = 30 * 60_000
@@ -99,7 +108,10 @@ const RESULT_KEEP_MS = 30 * 60_000
 const MAX_QUEUE_PER_WORLD = 20
 const MAX_EARLY_TURNS = 20
 
-export function apply(ctx, config = {}) { setup(ctx, config) }
+export function apply(ctx, config = {}) {
+  if (config && config.classicUI === true) return classicShore.apply(ctx, config)
+  setup(ctx, config)
+}
 
 function setup(ctx, config = {}, managed) {
   const opts = { ...DEFAULTS, ...(config ?? {}) }

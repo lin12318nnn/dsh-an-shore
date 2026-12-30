@@ -47,7 +47,7 @@ async function boot(t, config = {}) {
     effect: start => effects.push(start()),
     on() {},
     logger: { info() {}, warn(message) { badLogs.push(String(message)); }, error(message) { assert.fail(message); } },
-  }, { host: '127.0.0.1', port: 8899, secret, ...config });
+  }, { host: '127.0.0.1', port: 8899, secret, shoreHost: false, ...config });
   t.after(async () => {
     const closed = once(server, 'close');
     for (const dispose of effects.reverse()) dispose?.();
