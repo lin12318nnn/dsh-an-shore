@@ -3,9 +3,12 @@ import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createRequire } from 'node:module';
 import {
   buildPairingPayload, createPhoneLinkHost, normalizePeers, parsePeerStatus, validShorePath,
 } from '../phoneLink.js';
+
+const requireFromTests = createRequire(import.meta.url);
 
 const CORE_NAME = process.platform === 'win32' ? 'easytier-core.exe' : 'easytier-core';
 const BASE = {
@@ -92,4 +95,13 @@ test('host with runtime builds the pairing payload and a scannable GIF QR withou
     assert.equal(host.state.child ?? null, null, 'pairing() must not spawn the core');
     assert.equal(host.state.statusServer ?? null, null, 'pairing() must not listen on the status port');
   } finally { rmSync(home, { recursive: true, force: true }); }
+});
+
+test('bundled qrcode-generator asset produces a GIF data URL on its own (no node_modules needed)', () => {
+  const qrcode = requireFromTests('../assets/qrcode-generator/qrcode.js');
+  assert.equal(typeof qrcode, 'function');
+  const qr = qrcode(0, 'M');
+  qr.addData(buildPairingPayload(BASE), 'Byte');
+  qr.make();
+  assert.match(qr.createDataURL(8, 4), /^data:image\/gif;base64,/);
 });

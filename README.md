@@ -16,7 +16,7 @@
 - **出去玩**：108 景、18 册，选目的地、行李和时长；可选亲笔信走普通聊天邀请，回程寄明信片（没有可用回复时寄本地「岸 · 风景短笺」）。
 - **小屋与低画质注入**：反代 World 的 `/w/*` 页面与接口；对 World 小屋注入低画质补丁以省手机内存，升级 World 后失效会在 `/diag` 报告中体现。
 - **多世界**：`worldIds` 里列出的世界能在顶栏切换；聊天缓存、发件箱、照片、手账等按 `worldId` 隔离；人设名随当前世界快照更新。
-- **岸桥配对（可选，需要 EasyTier 运行时）**：插件自己托管电脑端 EasyTier 核心，`/an/<secret>/pair` 提供配对二维码页；手机页面设置→连接里也有入口。没放运行时文件时不启动、不监听 18890、不写配置。
+- **岸桥配对（可选，需要 EasyTier 运行时）**：插件自己托管电脑端 EasyTier 核心，`/an/<secret>/pair` 提供配对二维码页；手机页面设置→连接里也有入口。没放运行时文件时不启动、不监听 18890、不写配置。二维码生成库 qrcode-generator 2.0.4（MIT）已随包内置在 `assets/qrcode-generator/`，npm 依赖没装上（手工解包、一键安装包）时自动使用自带副本，不依赖 `node_modules`。
 - **两种界面**：默认是当前界面（衣橱 / 手账 / 潮汐 / 108 景等）；设置 `classicUI: true` 使用经典界面（附件、连发合并、设置里检查更新、花园、旧版手账 / 出游等；对应之前桌面 fork 版的页面）。
 - **可选小人**：使用 `dsh-pet` 的逐帧透明 WebP；帧文件约 26 MB、授权有限制，不随仓库分发，可用 `tools/pet/` 自行导出。没有帧时用原装头像和轻动效。
 
@@ -37,12 +37,12 @@
 
 ## 安装
 
-从 npm 安装或打包（当前 `0.12.0`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
+从 npm 安装或打包（当前 `0.12.1`；[npm 页面](https://www.npmjs.com/package/dsh-an-shore)）：
 
 ```sh
-npm install dsh-an-shore@0.12.0
+npm install dsh-an-shore@0.12.1
 # 或者只取安装包
-npm pack dsh-an-shore@0.12.0
+npm pack dsh-an-shore@0.12.1
 ```
 
 也可以从源码打包：
@@ -51,7 +51,7 @@ npm pack dsh-an-shore@0.12.0
 git clone https://github.com/lin12318nnn/dsh-an-shore.git
 cd dsh-an-shore
 npm pack
-# 得到 dsh-an-shore-0.12.0.tgz
+# 得到 dsh-an-shore-0.12.1.tgz
 ```
 
 把 tgz 装进运行 dsh-world 的 DSH profile（插件管理器本地安装，或按 DSH 的本地插件方式加进 `package.json` 的依赖与 `dsh.profile.bundles`，然后安装依赖并**完全重启 DSH**）。本仓库的 `cordis.patch.yml` 已声明插件入口：

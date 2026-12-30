@@ -271,10 +271,20 @@ export function createPhoneLinkHost(options = {}) {
     return result;
   }
 
+  function loadQrCode() {
+    // 优先用随包内置的那份（qrcode-generator 2.0.4，与 npm 包里的 dist/qrcode.js 字节一致）：
+    // 一键安装包/手工解包没有 node_modules 时也能出二维码；内置副本不在时再退回 npm 依赖。
+    try {
+      const bundled = requireHere('./assets/qrcode-generator/qrcode.js');
+      if (typeof bundled === 'function' || typeof bundled?.default === 'function') return bundled.default || bundled;
+    } catch { /* 继续尝试 npm 依赖 */ }
+    const loaded = requireHere('qrcode-generator');
+    return loaded.default || loaded;
+  }
+
   function qrDataUrl(payload) {
     if (state.qrCache && state.qrCache.payload === payload) return state.qrCache.url;
-    const loaded = requireHere('qrcode-generator');
-    const qrcode = loaded.default || loaded;
+    const qrcode = loadQrCode();
     const qr = qrcode(0, 'M');
     qr.addData(payload, 'Byte');
     qr.make();

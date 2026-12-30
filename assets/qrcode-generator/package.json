@@ -1,0 +1,9 @@
+{
+  "name": "qrcode-generator",
+  "version": "2.0.4",
+  "private": true,
+  "description": "Bundled copy of qrcode-generator 2.0.4 (dist/qrcode.js, MIT) so the desktop pairing QR works without node_modules.",
+  "main": "qrcode.js",
+  "type": "commonjs",
+  "license": "MIT"
+}
